@@ -9,6 +9,7 @@ use App\Http\Requests\ConfirmMutationRequest;
 use App\Http\Requests\DivisionApproveMutationRequest;
 use App\Http\Requests\DivisionRejectMutationRequest;
 use App\Http\Requests\OperatorForwardMutationRequest;
+use App\Http\Requests\OperatorRejectMutationRequest;
 use App\Http\Requests\OperatorReturnMutationRequest;
 use App\Http\Requests\OperatorVerifyMutationRequest;
 use App\Http\Requests\ReportDiscrepancyMutationRequest;
@@ -498,6 +499,77 @@ class MutationController extends Controller
             'success' => false,
             'message' => 'Operator tidak memiliki kewenangan untuk mengembalikan atau menolak pengajuan mutasi.',
         ], 403);
+    }
+
+    /**
+     * Operator reject: transitions from 'diajukan' to 'ditolak'.
+     * Dipakai saat data/dokumen SK SDM pengajuan tidak lengkap.
+     */
+    public function rejectByOperator(OperatorRejectMutationRequest $request, string|int $id): JsonResponse
+    {
+        $mutation = Mutation::find($id);
+
+        if (! $mutation) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pengajuan mutasi tidak ditemukan.',
+            ], 404);
+        }
+
+        if ($mutation->status !== 'diajukan') {
+            return response()->json([
+                'success' => false,
+                'message' => "Status pengajuan saat ini ({$mutation->status}) tidak valid untuk penolakan Operator.",
+            ], 409);
+        }
+
+        $reason = (string) $request->input('reason');
+        if (empty(trim($reason))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Alasan penolakan (reason) wajib diisi.',
+            ], 422);
+        }
+
+        $user = $request->user()->loadMissing('role');
+        $statusBefore = $mutation->status;
+
+        DB::transaction(function () use ($mutation, $reason, $user, $statusBefore) {
+            $mutation->status = 'ditolak';
+            $mutation->rejection_reason = $reason;
+            $mutation->rejected_at = now();
+            $mutation->rejected_by = $user->id;
+            $mutation->save();
+
+            MutationStatusHistory::create([
+                'mutation_id' => $mutation->id,
+                'user_id' => $user->id,
+                'role' => $user->role?->name ?? 'operator',
+                'action' => 'reject',
+                'status_from' => $statusBefore,
+                'status_to' => 'ditolak',
+                'notes' => $reason,
+            ]);
+
+            $applicant = $mutation->applicant ?? User::find($mutation->applicant_id);
+            if ($applicant) {
+                $this->notifyUser($applicant, new MutationStatusChangedNotification(
+                    mutation: $mutation,
+                    title: 'Pengajuan Mutasi Ditolak',
+                    message: "Pengajuan mutasi {$mutation->ticket_number} ditolak oleh Operator: {$reason}",
+                    action: 'reject',
+                    status: 'ditolak'
+                ));
+            }
+        });
+
+        $this->loadMutationRelations($mutation);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pengajuan mutasi berhasil ditolak oleh Operator.',
+            'data' => new MutationResource($mutation),
+        ], 200);
     }
 
     /**
