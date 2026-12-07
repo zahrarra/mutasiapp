@@ -326,16 +326,41 @@ class Mutation {
   }
 
   /// Menandai apakah pengajuan ditolak di tahap Kadiv.
+  ///
+  /// `kadivRejectionReason` saja TIDAK cukup: MutationModel.fromJson
+  /// menyalin `rejection_reason` ke `kadivRejectionReason` saat backend
+  /// tidak mengisinya, sehingga tolak Operator akan tampak seperti tolak
+  /// Kadiv kalau hanya alasan itu yang dicek. Bukti Kadiv yang sah:
+  /// `kadivRejectedBy` / `kadivApprovedBy` terisi, atau
+  /// `kadivRejectionReason` yang berbeda dari `rejectionReason`.
   bool get isKadivRejected =>
       status == MutationStatus.rejected &&
       assetRejectedBy == null &&
       (kadivRejectedBy != null ||
-          kadivRejectionReason != null ||
-          kadivApprovedBy != null);
+          kadivApprovedBy != null ||
+          (kadivRejectionReason != null &&
+              kadivRejectionReason != rejectionReason));
+
+  /// Menandai apakah pengajuan ditolak di tahap Operator.
+  ///
+  /// Tolak Operator terjadi langsung dari status Diajukan: pengajuan
+  /// tidak pernah lolos dari Operator (`verifiedBy` null) dan tidak
+  /// pernah sampai ke Bagian Aset (`assetVerifiedBy` dan
+  /// `assetRejectedBy` null). Respons POST
+  /// /mutations/{id}/reject-by-operator hanya mengisi status ditolak +
+  /// `rejection_reason` + `rejected_by` (nama Operator).
+  bool get isOperatorRejected =>
+      status == MutationStatus.rejected &&
+      !isKadivRejected &&
+      assetRejectedBy == null &&
+      verifiedBy == null &&
+      assetVerifiedBy == null;
 
   /// Menandai apakah pengajuan ditolak di tahap Bagian Aset.
   bool get isAssetRejected =>
-      status == MutationStatus.rejected && !isKadivRejected;
+      status == MutationStatus.rejected &&
+      !isKadivRejected &&
+      !isOperatorRejected;
 
   /// Apakah pengajuan mutasi memiliki PIC tujuan yang valid.
   /// Sesuai aturan bisnis:
