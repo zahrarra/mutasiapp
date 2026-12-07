@@ -3,8 +3,8 @@
 // Comprehensive Business Flow & Regression Test for MutasiKu:
 // 1. Flow Standar: Pemohon -> Operator -> Bagian Aset -> Pemimpin Divisi -> Pemohon -> completed
 // 2. High Value Asset: Pemohon -> Operator (threshold) -> Bagian Aset -> Pemimpin Divisi -> Pemohon -> completed
-// 3. Returned by Operator
-// 4. Returned by Bagian Aset
+// 3. Rejected by Operator (data tidak lengkap; revisi alur Portum)
+// 4. Bagian Aset cannot reject/return - verify & forward only (revisi alur Portum)
 // 5. Rejected by Kadiv
 // 6. Registered vs Unregistered Asset
 // 7. Duplicate active mutation prevention
@@ -284,7 +284,7 @@ void main() {
     },
   );
 
-  test('Flow 3: Operator Return is Blocked & Prohibited', () async {
+  test('Flow 3: Operator Rejects Incomplete Submission (Revisi Portum)', () async {
     final submitResult = await mutationRepo.submitMutation(
       const SubmitMutationParams(
         applicantId: 'usr_pemohon',
@@ -302,22 +302,31 @@ void main() {
     final operatorContainer = createContainer(currentUser: operatorUser);
     addTearDown(operatorContainer.dispose);
 
-    final returnSuccess = await operatorContainer
+    // Revisi alur Portum: Operator kini berwenang MENOLAK pengajuan yang
+    // datanya tidak lengkap (POST /mutations/{id}/reject-by-operator).
+    // Aksi return ke pemohon sudah tidak ada lagi (method returnMutation
+    // dihapus dari VerificationActionNotifier).
+    final rejectSuccess = await operatorContainer
         .read(verificationActionProvider.notifier)
-        .returnMutation(
+        .reject(
           mutationId: mutation.id,
           reason: 'Dokumen BA serah terima belum dilampirkan.',
         );
-    expect(returnSuccess, isFalse);
+    expect(rejectSuccess, isTrue);
 
     final currentMutation = (await mutationRepo.getMutationById(
       mutation.id,
     ) as Success<Mutation>).data;
-    // Status must remain submitted, not returned
-    expect(currentMutation.status, equals(MutationStatus.submitted));
+    // Status menjadi ditolak dengan alasan penolakan tercatat;
+    // pemohon mengajukan ulang pengajuan baru.
+    expect(currentMutation.status, equals(MutationStatus.rejected));
+    expect(
+      currentMutation.rejectionReason,
+      equals('Dokumen BA serah terima belum dilampirkan.'),
+    );
   });
 
-  test('Flow 4: Bagian Aset Reject succeeds (ditolak) & Return is Blocked', () async {
+  test('Flow 4: Bagian Aset Cannot Reject or Return - Verify & Forward Only (Revisi Portum)', () async {
     final submitResult = await mutationRepo.submitMutation(
       const SubmitMutationParams(
         applicantId: 'usr_pemohon',
@@ -341,7 +350,7 @@ void main() {
     final bagianAsetContainer = createContainer(currentUser: bagianAsetUser);
     addTearDown(bagianAsetContainer.dispose);
 
-    // Alur return ke pemohon dilarang / diblokir
+    // Alur return ke pemohon dilarang / diblokir (tetap berlaku pada revisi Portum)
     final returnSuccess = await bagianAsetContainer
         .read(bagianAsetVerificationActionProvider.notifier)
         .returnToApplicant(
@@ -349,26 +358,27 @@ void main() {
           reason: 'Anggaran pemindahan belum disetujui.',
         );
     expect(returnSuccess, isFalse);
+    expect(
+      bagianAsetContainer.read(bagianAsetVerificationActionProvider).error,
+      equals(
+        'Bagian Aset tidak memiliki kewenangan untuk mengembalikan atau menolak pengajuan mutasi.',
+      ),
+    );
 
-    // Alur penolakan oleh Bagian Aset berfungsi dan menghasilkan status ditolak
-    final rejectSuccess = await bagianAsetContainer
+    // Revisi alur Portum: Bagian Aset TIDAK berwenang menolak pengajuan —
+    // satu-satunya aksi adalah verifikasi lalu teruskan ke Pemimpin Divisi
+    // (method reject dihapus dari BagianAsetVerificationActionNotifier).
+    final forwardSuccess = await bagianAsetContainer
         .read(bagianAsetVerificationActionProvider.notifier)
-        .reject(
-          mutationId: mutation.id,
-          reason: 'Fisik aset rusak berat dan tidak layak dimutasi.',
-        );
-    expect(rejectSuccess, isTrue);
+        .verifyAndForward(mutationId: mutation.id);
+    expect(forwardSuccess, isTrue);
 
     final currentMutation = (await mutationRepo.getMutationById(
       mutation.id,
     ) as Success<Mutation>).data;
     expect(
       currentMutation.status,
-      equals(MutationStatus.rejected),
-    );
-    expect(
-      currentMutation.rejectionReason,
-      equals('Fisik aset rusak berat dan tidak layak dimutasi.'),
+      equals(MutationStatus.waitingDivisionHeadApproval),
     );
   });
 

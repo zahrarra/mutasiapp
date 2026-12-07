@@ -557,8 +557,8 @@ void main() {
       expect(steps[2].badgeText, equals('Sedang Diverifikasi'));
     });
 
-    test('9. Operator Return Action dilarang: Operator tidak memiliki kewenangan return dan status pengajuan tidak dapat diubah ke returned', () async {
-      const currentStatus = 'diajukan';
+    test('9. Operator Reject Action: POST /api/v1/mutations/{id}/reject-by-operator dengan reason -> status transition ke ditolak (Revisi Portum)', () async {
+      var currentStatus = 'diajukan';
 
       const expectedReason = 'Dokumen SK SDM belum ditandatangani basah';
       final baseJson = {
@@ -578,15 +578,28 @@ void main() {
         'created_at': '2026-03-05T09:30:00Z',
       };
 
+      String? rejectEndpoint;
+      Map<String, dynamic>? rejectBody;
+
       final mockClient = MockClient((request) async {
         if (request.method == 'POST' &&
-            request.url.path == '/api/v1/mutations/201/verify') {
+            request.url.path == '/api/v1/mutations/201/reject-by-operator') {
+          rejectEndpoint = request.url.path;
+          rejectBody = jsonDecode(request.body) as Map<String, dynamic>;
+          currentStatus = 'ditolak';
           return http.Response(
             jsonEncode({
-              'success': false,
-              'message': 'Operator tidak memiliki kewenangan untuk mengembalikan atau menolak pengajuan mutasi.',
+              'success': true,
+              'message': 'Pengajuan mutasi ditolak karena data tidak lengkap.',
+              'data': {
+                ...baseJson,
+                'status': currentStatus,
+                'rejection_reason': expectedReason,
+                'rejected_by': 'Siti Operator Asli',
+                'rejected_at': '2026-03-05T10:00:00Z',
+              },
             }),
-            403,
+            200,
             headers: {'content-type': 'application/json'},
           );
         }
@@ -598,6 +611,11 @@ void main() {
               'data': {
                 ...baseJson,
                 'status': currentStatus,
+                if (currentStatus == 'ditolak') ...{
+                  'rejection_reason': expectedReason,
+                  'rejected_by': 'Siti Operator Asli',
+                  'rejected_at': '2026-03-05T10:00:00Z',
+                },
               },
             }),
             200,
@@ -628,23 +646,31 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      // Eksekusi aksi Operator return diblokir
+      // Eksekusi aksi Operator reject (revisi alur Portum: Operator kini
+      // berwenang menolak pengajuan yang datanya tidak lengkap; aksi return
+      // ke pemohon sudah tidak ada lagi).
       final success = await container
           .read(verificationActionProvider.notifier)
-          .returnMutation(mutationId: '201', reason: expectedReason);
+          .reject(mutationId: '201', reason: expectedReason);
 
-      expect(success, isFalse);
+      expect(success, isTrue);
       expect(
-        container.read(verificationActionProvider).error,
-        contains('Operator tidak memiliki kewenangan untuk mengembalikan'),
+        rejectEndpoint,
+        equals('/api/v1/mutations/201/reject-by-operator'),
+      );
+      expect(rejectBody, equals({'reason': expectedReason}));
+      expect(
+        container.read(verificationActionProvider).successMessage,
+        contains('ditolak karena data tidak lengkap'),
       );
 
-      // Mutasi tetap pada status asalnya (diajukan)
+      // Mutasi berstatus ditolak dengan alasan penolakan tercatat
       final detail = await container.read(
         apiMutationDetailProvider('201').future,
       );
 
-      expect(detail.status, equals(MutationStatus.submitted));
+      expect(detail.status, equals(MutationStatus.rejected));
+      expect(detail.rejectionReason, equals(expectedReason));
       expect(detail.returnReason, isNull);
     });
   });
