@@ -6,13 +6,14 @@
 //
 // Arsitektur UI:
 // - Desktop / Laptop (>= 960px):
-//   * Split-screen sesuai mockup login MutasiKu: latar gradien navy gelap penuh layar.
-//   * Kiri (55%): Panel hero — logo "M" + MutasiKu, headline 3 baris
-//     "Mutasi Aset / Lebih Cepat / & Terlacak.", deskripsi singkat,
-//     2 kartu fitur bersebelahan, footer © 2026 PT Bank Sulteng.
-//   * Kanan (45%): Kartu login putih membulat + bayangan — judul "Masuk ke Akun",
-//     field Username & Password, Remember Me + Forgot Password?,
+//   * Split-screen v2 sesuai mockup login MutasiKu v2: latar gradien navy gelap penuh layar.
+//   * Kiri (42%): Kartu login putih membulat + bayangan — mini-brand logo "M" + MutasiKu,
+//     judul "Masuk ke Akun", field Username & Password, Remember Me + Forgot Password?,
 //     tombol Login gradien biru, catatan "Hubungi Administrator".
+//   * Kanan (58%): Panel hero — tag "DIVISI UMUM DAN ASET · PT BANK SULTENG",
+//     headline 3 baris "Lacak Mutasi Asetmu / dari Pengajuan / sampai Selesai.",
+//     deskripsi singkat, 3 langkah vertikal bernomor, footer © 2026 PT Bank Sulteng.
+//   * Font seluruh halaman login: Plus Jakarta Sans (sama seperti portal).
 // - Ponsel / Tablet (< 960px):
 //   * Tata letak satu kolom responsif yang mempertahankan gaya visual yang persis.
 //   * Input yang rapi, fleksibel, ramah sentuhan, tanpa overflow, tanpa pergeseran horizontal.
@@ -44,6 +45,10 @@ abstract final class _LoginTheme {
   static const Color splitNavyEnd = Color(0xFF1D4E89);
   static const Color splitAccent = Color(0xFF7FB3E8);
   static const Color splitButtonBlue = Color(0xFF2E7CC7);
+
+  // Gradien v2 (mockup login MutasiKu v2)
+  static const Color splitV2Deep = Color(0xFF10233F);
+  static const Color splitV2End = Color(0xFF143A6B);
 
   // Palet Warna Teal & Cyan
   static const Color teal = Color(0xFF0F766E);
@@ -133,7 +138,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Expanded(
                     child: Text(
                       'Bantuan Akses MutasiKu',
-                      style: GoogleFonts.montserrat(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: _LoginTheme.textHeading,
@@ -166,7 +171,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   onPressed: () => Navigator.pop(ctx),
                   child: Text(
                     'Mengerti',
-                    style: GoogleFonts.montserrat(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
@@ -352,13 +357,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
             colors: [
+              _LoginTheme.splitV2Deep,
               _LoginTheme.splitNavyStart,
-              _LoginTheme.splitNavyMid,
-              _LoginTheme.splitNavyEnd,
+              _LoginTheme.splitV2End,
             ],
+            stops: const [0.0, 0.55, 1.0],
           ),
         ),
         child: Stack(
@@ -366,22 +372,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           children: [
             // Hiasan lingkaran halus transparan di latar gradien.
             Positioned(
-              top: -120,
-              right: -80,
+              top: -100,
+              left: -100,
               child: IgnorePointer(
                 child: Container(
                   width: 360,
                   height: 360,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.06),
+                    color: _LoginTheme.splitAccent.withValues(alpha: 0.16),
                   ),
                 ),
               ),
             ),
             Positioned(
               bottom: -180,
-              left: -120,
+              right: -120,
               child: IgnorePointer(
                 child: Container(
                   width: 420,
@@ -395,11 +401,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             Row(
               children: [
-                // ── Kolom Kiri (55%): Panel hero brand ──
-                Expanded(flex: 55, child: _buildDesktopHeroPanel()),
-                // ── Kolom Kanan (45%): Kartu login putih ──
+                // ── Kolom Kiri (42%): Kartu login putih ──
                 Expanded(
-                  flex: 45,
+                  flex: 42,
                   child: LayoutBuilder(
                     builder: (context, rightConstraints) {
                       final cardWidth = math.min(
@@ -422,6 +426,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     },
                   ),
                 ),
+                // ── Kolom Kanan (58%): Panel hero brand ──
+                Expanded(flex: 58, child: _buildDesktopHeroPanel()),
               ],
             ),
           ],
@@ -439,7 +445,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Widget _buildDesktopHeroPanel() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(64, 48, 48, 40),
+      padding: const EdgeInsets.fromLTRB(40, 48, 64, 40),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -449,89 +455,66 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Brand: logo "M" + MutasiKu + subjudul divisi.
-                  Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: _LoginTheme.splitButtonBlue,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Center(
-                          child: Text(
-                            'M',
-                            style: GoogleFonts.montserrat(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
+                  // Tag divisi.
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _LoginTheme.splitAccent.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: _LoginTheme.splitAccent.withValues(alpha: 0.4),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'MutasiKu',
-                              style: GoogleFonts.montserrat(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Divisi Umum dan Aset · PT Bank Sulteng',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: const Color(0xFFBCD3EA),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
+                    ),
+                    child: Text(
+                      'DIVISI UMUM DAN ASET \u00b7 PT BANK SULTENG',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFFBCD8F5),
+                        letterSpacing: 1,
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 64),
+
+                  const SizedBox(height: 28),
+
                   // Headline 3 baris.
                   Text.rich(
                     TextSpan(
                       children: [
                         TextSpan(
-                          text: 'Mutasi Aset\nLebih Cepat\n',
-                          style: GoogleFonts.montserrat(
+                          text: 'Lacak Mutasi Asetmu\ndari Pengajuan\n',
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 48,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
-                            height: 1.15,
+                            height: 1.18,
                             letterSpacing: -0.5,
                           ),
                         ),
                         TextSpan(
-                          text: '& Terlacak.',
-                          style: GoogleFonts.montserrat(
+                          text: 'sampai Selesai.',
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 48,
                             fontWeight: FontWeight.w800,
                             color: _LoginTheme.splitAccent,
-                            height: 1.15,
+                            height: 1.18,
                             letterSpacing: -0.5,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 22),
+
+                  const SizedBox(height: 20),
+
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
                     child: Text(
-                      'Ajukan, lacak, dan selesaikan mutasi aset dalam satu aplikasi. Setiap tahap tercatat, dari pengajuan sampai aset sampai di lokasi baru.',
+                      'Satu aplikasi untuk mengajukan dan memantau mutasi aset. Setiap tahap tercatat dan bisa kamu lihat statusnya.',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 16,
                         fontWeight: FontWeight.w400,
@@ -540,36 +523,43 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 40),
-                  // 2 kartu fitur bersebelahan.
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _buildDesktopFeatureCard(
-                          icon: Icons.timeline_rounded,
-                          title: 'Pelacakan 6 Tahap',
-                          desc: 'Pantau pengajuan dari pengajuan sampai selesai, lengkap dengan status tiap tahap.',
+
+                  // 3 langkah vertikal bernomor.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Column(
+                      children: [
+                        _buildDesktopStep(
+                          number: '1',
+                          title: 'Pemohon mengajukan mutasi',
+                          desc: 'Pilih aset, lokasi tujuan, lampirkan SK SDM, lalu ajukan.',
                         ),
-                      ),
-                      const SizedBox(width: 18),
-                      Expanded(
-                        child: _buildDesktopFeatureCard(
-                          icon: Icons.verified_rounded,
-                          title: 'Verifikasi Berjenjang',
-                          desc: 'Operator, Bagian Aset, dan Pimpinan Divisi memeriksa setiap pengajuan sebelum disetujui.',
+                        _buildDesktopStep(
+                          number: '2',
+                          title: 'Operator & Bagian Aset memverifikasi',
+                          desc: 'Kelengkapan berkas diperiksa, lalu data aset diverifikasi.',
                         ),
-                      ),
-                    ],
+                        _buildDesktopStep(
+                          number: '3',
+                          title: 'Kadiv menyetujui, pemohon konfirmasi',
+                          desc: 'Setelah disetujui, pemohon konfirmasi penerimaan aset dan selesai.',
+                          isLast: true,
+                        ),
+                      ],
+                    ),
                   ),
+
                   const SizedBox(height: 24),
                 ],
               ),
             ),
           ),
-          // Footer panel kiri.
+
+          // Footer panel kanan.
           Text(
-            '© 2026 PT Bank Sulteng — Divisi Umum dan Aset',
+            '\u00a9 2026 PT Bank Sulteng \u2014 Divisi Umum dan Aset',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 12.5,
               fontWeight: FontWeight.w400,
@@ -610,54 +600,73 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _buildDesktopFeatureCard({
-    required IconData icon,
+  Widget _buildDesktopStep({
+    required String number,
     required String title,
     required String desc,
+    bool isLast = false,
   }) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      padding: const EdgeInsets.symmetric(vertical: 16),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+        border: Border(
+          top: const BorderSide(color: Color(0x24FFFFFF)),
+          bottom: isLast
+              ? const BorderSide(color: Color(0x24FFFFFF))
+              : BorderSide.none,
+        ),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 38,
             height: 38,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(9),
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              color: _LoginTheme.splitButtonBlue,
             ),
-            child: Icon(icon, color: Colors.white, size: 20),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            style: GoogleFonts.montserrat(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
+            child: Center(
+              child: Text(
+                number,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            desc,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w400,
-              color: const Color(0xFFC9D9EC),
-              height: 1.55,
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  desc,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                    color: const Color(0xFFC9D9EC),
+                    height: 1.55,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
-
 
   // ──────────────────────────────────────────────────────────────────────────
   //
@@ -685,9 +694,44 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Mini-brand: logo "M" + MutasiKu.
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _LoginTheme.splitButtonBlue,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Center(
+                    child: Text(
+                      'M',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'MutasiKu',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF10233F),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 24),
+
             Text(
               'Masuk ke Akun',
-              style: GoogleFonts.montserrat(
+              style: GoogleFonts.plusJakartaSans(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
                 color: const Color(0xFF10233F),
@@ -871,7 +915,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         const SizedBox(width: 10),
                         Text(
                           'Sedang masuk...',
-                          style: GoogleFonts.montserrat(
+                          style: GoogleFonts.plusJakartaSans(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: Colors.white,
@@ -882,7 +926,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     )
                   : Text(
                       'Login',
-                      style: GoogleFonts.montserrat(
+                      style: GoogleFonts.plusJakartaSans(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -997,7 +1041,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       children: [
         Text(
           'Selamat Datang!',
-          style: GoogleFonts.montserrat(
+          style: GoogleFonts.plusJakartaSans(
             fontSize: 36,
             fontWeight: FontWeight.w800,
             color: _LoginTheme.textHeading,
@@ -1280,7 +1324,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(width: 10),
                   Text(
                     'Sedang masuk...',
-                    style: GoogleFonts.montserrat(
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
@@ -1291,7 +1335,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               )
             : Text(
                 'Masuk',
-                style: GoogleFonts.montserrat(
+                style: GoogleFonts.plusJakartaSans(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.2,
@@ -1333,7 +1377,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               children: [
                 Text(
                   'Sistem Terotentikasi & Terproteksi',
-                  style: GoogleFonts.montserrat(
+                  style: GoogleFonts.plusJakartaSans(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF0F172A),
