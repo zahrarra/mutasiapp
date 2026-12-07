@@ -2252,6 +2252,11 @@ class OperatorVerificationDetailScreen extends ConsumerWidget {
                   if (val == null || val.trim().isEmpty) {
                     return 'Alasan penolakan wajib diisi';
                   }
+                  // Samakan dengan validasi backend
+                  // (OperatorRejectMutationRequest: reason min 3 karakter).
+                  if (val.trim().length < 3) {
+                    return 'Alasan penolakan minimal 3 karakter';
+                  }
                   return null;
                 },
               ),
