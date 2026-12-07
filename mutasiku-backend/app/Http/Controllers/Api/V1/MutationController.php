@@ -651,7 +651,8 @@ class MutationController extends Controller
     }
 
     /**
-     * Bagian Aset verify: transitions from 'menunggu_verifikasi_bagian_aset' to 'menunggu_approval_pemimpin_divisi' or 'dikembalikan_ke_pemohon'.
+     * Bagian Aset verify: transitions from 'menunggu_verifikasi_bagian_aset' to 'menunggu_approval_pemimpin_divisi'.
+     * Bagian Aset hanya dapat meneruskan ke Pemimpin Divisi; pengembalian dan penolakan tidak lagi tersedia (HTTP 403).
      */
     public function verifyAsset(AssetVerifyMutationRequest $request, string|int $id): JsonResponse
     {
@@ -684,51 +685,10 @@ class MutationController extends Controller
         }
 
         if ($isReject) {
-            $reason = (string) $request->input('reason');
-            if (empty(trim($reason))) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Alasan penolakan (reason) wajib diisi.',
-                ], 422);
-            }
-
-            DB::transaction(function () use ($mutation, $user, $statusBefore, $reason) {
-                $mutation->status = 'ditolak';
-                $mutation->rejection_reason = $reason;
-                $mutation->rejected_at = now();
-                $mutation->rejected_by = $user->id;
-                $mutation->save();
-
-
-                MutationStatusHistory::create([
-                    'mutation_id' => $mutation->id,
-                    'user_id' => $user->id,
-                    'role' => $user->role?->name ?? 'bagian_aset',
-                    'action' => 'reject',
-                    'status_from' => $statusBefore,
-                    'status_to' => 'ditolak',
-                    'notes' => $reason,
-                ]);
-
-                $applicant = $mutation->applicant ?? User::find($mutation->applicant_id);
-                if ($applicant) {
-                    $this->notifyUser($applicant, new MutationStatusChangedNotification(
-                        mutation: $mutation,
-                        title: 'Pengajuan Mutasi Ditolak',
-                        message: "Pengajuan mutasi {$mutation->ticket_number} ditolak oleh Bagian Aset: {$reason}",
-                        action: 'reject',
-                        status: 'ditolak'
-                    ));
-                }
-            });
-
-            $this->loadMutationRelations($mutation);
-
             return response()->json([
-                'success' => true,
-                'message' => 'Pengajuan mutasi berhasil ditolak oleh Bagian Aset.',
-                'data' => new MutationResource($mutation),
-            ], 200);
+                'success' => false,
+                'message' => 'Bagian Aset tidak memiliki kewenangan untuk mengembalikan atau menolak pengajuan mutasi.',
+            ], 403);
         }
 
         // Jika diteruskan ke approval Pemimpin Divisi: target_pic_id wajib sudah ditentukan
@@ -780,7 +740,7 @@ class MutationController extends Controller
     }
 
     /**
-     * Bagian Aset reject: transitions from 'menunggu_verifikasi_bagian_aset' to 'ditolak'.
+     * Bagian Aset reject: ditutup. verifyAsset kini mengembalikan HTTP 403 untuk action=reject.
      */
     public function rejectByAsset(AssetVerifyMutationRequest $request, string|int $id): JsonResponse
     {
