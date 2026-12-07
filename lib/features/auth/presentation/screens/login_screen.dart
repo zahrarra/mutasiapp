@@ -33,9 +33,6 @@ import '../providers/auth_provider.dart';
 /// Token desain sesuai baseline Stitch Halaman Login (Executive Redesign)
 abstract final class _LoginTheme {
   // Palet Warna Brand & Biru Dongker
-  static const Color navy900 = Color(0xFF001A27);
-  static const Color navy850 = Color(0xFF00273A);
-  static const Color navy800 = Color(0xFF06344D);
   static const Color brandNavy = Color(0xFF13384D); // Tombol CTA Utama
 
   // Gradien & aksen split-screen desktop (mockup login MutasiKu)
@@ -48,8 +45,6 @@ abstract final class _LoginTheme {
   // Palet Warna Teal & Cyan
   static const Color teal = Color(0xFF0F766E);
   static const Color teal400 = Color(0xFF2DD4BF);
-  static const Color teal500 = Color(0xFF14B8A6);
-  static const Color teal600 = Color(0xFF0D9488);
 
   // Permukaan & Latar Belakang
   static const Color backgroundLight = Color(0xFFF8FAFC);
