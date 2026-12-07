@@ -300,7 +300,7 @@ class _OperatorDashboardScreenState
       barrierDismissible: true,
       barrierColor: Colors.transparent,
       barrierLabel: 'Tutup menu',
-      pageBuilder: (dialogContext, _, __) {
+      pageBuilder: (dialogContext, _, _) {
         return Stack(
           children: [
             Positioned(
