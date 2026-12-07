@@ -101,6 +101,39 @@ abstract final class MutationTrackingHelper {
       ),
     );
 
+    // ── Klasifikasi penolakan ─────────────────────────────────────────────
+    // Ditentukan sebelum langkah 2, karena langkah 2 ikut berubah saat
+    // penolakan terjadi di Operator.
+    //
+    // - Kadiv: wajib ada bukti eksplisit penolakan Kadiv.
+    //   `kadivRejectionReason` saja TIDAK cukup: MutationModel.fromJson
+    //   menyalin `rejection_reason` ke `kadivRejectionReason` saat backend
+    //   tidak mengisinya, sehingga tolak Operator (yang hanya mengisi
+    //   `rejection_reason` + `rejected_by`) akan tampak seperti tolak
+    //   Kadiv kalau hanya alasan itu yang dicek. Bukti Kadiv yang sah:
+    //   `kadivRejectedBy` / `kadivApprovedBy` terisi, atau
+    //   `kadivRejectionReason` yang berbeda dari `rejectionReason`.
+    // - Operator: ditolak, tetapi pengajuan tidak pernah lolos dari
+    //   Operator (`verifiedBy` null — Operator menolak langsung dari
+    //   status Diajukan, bukan meneruskan) dan tidak pernah sampai ke
+    //   Bagian Aset (`assetVerifiedBy` dan `assetRejectedBy` null).
+    //   Respons POST /mutations/{id}/reject-by-operator hanya mengisi
+    //   status ditolak + `rejection_reason` + `rejected_by` (nama Operator).
+    // - Bagian Aset: sisanya (ditolak, bukan Kadiv, bukan Operator).
+    final isKadivRejected = isRejected &&
+        assetRejectedBy == null &&
+        (kadivRejectedBy != null ||
+            kadivApprovedBy != null ||
+            (kadivRejectionReason != null &&
+                kadivRejectionReason != rejectionReason));
+    final isOperatorRejected = isRejected &&
+        !isKadivRejected &&
+        assetRejectedBy == null &&
+        verifiedBy == null &&
+        assetVerifiedBy == null;
+    final isAssetRejected =
+        isRejected && !isKadivRejected && !isOperatorRejected;
+
     // ── 2. Step: Pemeriksaan Kelengkapan (Operator) ──────────────────────
     final isOperatorReturned =
         isReturned && (assetReturnReason == null || assetReturnReason.isEmpty);
@@ -112,6 +145,9 @@ abstract final class MutationTrackingHelper {
       if (isOperatorReturned) {
         return TrackingStepState.alert;
       }
+      if (isOperatorRejected) {
+        return TrackingStepState.alert;
+      }
       if (isWaitingOperator) return TrackingStepState.current;
       return TrackingStepState.completed;
     }();
@@ -119,11 +155,16 @@ abstract final class MutationTrackingHelper {
       if (isOperatorReturned) {
         return 'Perlu Perbaikan';
       }
+      if (isOperatorRejected) {
+        return 'Ditolak';
+      }
       if (isWaitingOperator) return 'Menunggu Pemeriksaan';
       return 'Lengkap';
     }();
     final step2ShortLabel = isOperatorReturned
         ? 'Perlu Perbaikan'
+        : isOperatorRejected
+        ? 'Ditolak Operator'
         : 'Pemeriksaan Operator';
     final step2Subtitle = () {
       if (isOperatorReturned) {
@@ -131,6 +172,13 @@ abstract final class MutationTrackingHelper {
             ? ': $returnReason'
             : ' untuk perbaikan berkas';
         return 'Dikembalikan oleh Operator$reason';
+      }
+      if (isOperatorRejected) {
+        final reason = (rejectionReason != null && rejectionReason.isNotEmpty)
+            ? rejectionReason
+            : 'Data tidak lengkap';
+        final by = rejectedBy ?? 'Operator';
+        return 'Ditolak oleh $by: $reason';
       }
       if (isWaitingOperator) {
         return 'Pemeriksaan kelengkapan data & SK SDM oleh Operator';
@@ -143,6 +191,8 @@ abstract final class MutationTrackingHelper {
         key: 'operatorCheck',
         title: isOperatorReturned
             ? 'Perlu Perbaikan (Operator)'
+            : isOperatorRejected
+            ? 'Pemeriksaan Kelengkapan Operator (Ditolak)'
             : 'Pemeriksaan Kelengkapan Operator',
         shortLabel: step2ShortLabel,
         subtitle: step2Subtitle,
@@ -151,13 +201,17 @@ abstract final class MutationTrackingHelper {
       ),
     );
 
+    // Jika pengajuan ditolak oleh Operator, alur berakhir di sini secara
+    // terminal. Pengajuan tidak diteruskan ke Bagian Aset, jadi tidak ada
+    // lagi langkah Verifikasi Bagian Aset (sebelumnya langkah itu keliru
+    // tampil sebagai "Verifikasi Bagian Aset (Ditolak)").
+    if (isOperatorRejected) {
+      return steps;
+    }
+
     // ── 3. Step: Verifikasi Data Aset (Bagian Aset) ───────────────────────
-    final isKadivRejected = isRejected &&
-        assetRejectedBy == null &&
-        (kadivRejectedBy != null ||
-            kadivRejectionReason != null ||
-            kadivApprovedBy != null);
-    final isAssetRejected = isRejected && !isKadivRejected;
+    // Klasifikasi penolakan (isKadivRejected / isOperatorRejected /
+    // isAssetRejected) sudah ditentukan sebelum langkah 2 di atas.
 
     final step3State = () {
       if (isAssetReturned || isAssetRejected) {
