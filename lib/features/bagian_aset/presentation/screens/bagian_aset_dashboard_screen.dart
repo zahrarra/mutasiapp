@@ -44,6 +44,10 @@ class BagianAsetDashboardScreen extends ConsumerStatefulWidget {
 class _BagianAsetDashboardScreenState
     extends ConsumerState<BagianAsetDashboardScreen> {
   final _searchController = TextEditingController();
+  // Kunci posisi tombol pemicu menu: dropdown desktop menempel di bawah
+  // tombol yang ditekan (hamburger di kiri, avatar di kanan).
+  final GlobalKey _menuButtonKey = GlobalKey();
+  final GlobalKey _avatarKey = GlobalKey();
   String _query = '';
   String? _selectedCategoryFilter; // null, 'lolos', 'pic', 'ti', 'umum'
 
@@ -172,8 +176,117 @@ class _BagianAsetDashboardScreenState
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
-  void _showProfileMenu(BuildContext context, dynamic user) {
+  void _showProfileMenu(
+    BuildContext context,
+    dynamic user, [
+    GlobalKey? triggerKey,
+  ]) {
+    if (MediaQuery.of(context).size.width >= 960) {
+      _showProfileMenuDropdown(context, user, triggerKey ?? _menuButtonKey);
+      return;
+    }
+    _showProfileMenuBottomSheet(context, user);
+  }
+
+  /// Isi menu profil — dipakai bersama oleh bottom sheet (HP) dan dropdown
+  /// (desktop). [onClose] menutup menu yang sedang tampil.
+  Widget _buildMenuContent(
+    BuildContext context,
+    dynamic user,
+    VoidCallback onClose,
+  ) {
     final userName = user?.name ?? 'Bagian Aset';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: _C.teal,
+              child: Text(
+                _initials(userName),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    userName,
+                    style: _font(size: 15, weight: FontWeight.w700),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Bagian Pengelolaan Aset',
+                    style: _font(size: 12, color: _C.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        const Divider(height: 1),
+        ListTile(
+          leading: const Icon(
+            Icons.person_outline_rounded,
+            color: _C.navy,
+          ),
+          title: Text(
+            'Profil Akun',
+            style: _font(size: 14, weight: FontWeight.w600),
+          ),
+          trailing: const Icon(Icons.chevron_right, size: 18),
+          onTap: () {
+            onClose();
+            context.push(RouteNames.profilePath);
+          },
+        ),
+        ListTile(
+          leading: const Icon(
+            Icons.assignment_turned_in_outlined,
+            color: _C.navy,
+          ),
+          title: Text(
+            'Antrean Verifikasi Aset',
+            style: _font(size: 14, weight: FontWeight.w600),
+          ),
+          trailing: const Icon(Icons.chevron_right, size: 18),
+          onTap: () {
+            onClose();
+            context.push(RouteNames.bagianAsetVerificationsPath);
+          },
+        ),
+        ListTile(
+          leading: const Icon(
+            Icons.notifications_none_rounded,
+            color: _C.navy,
+          ),
+          title: Text(
+            'Notifikasi',
+            style: _font(size: 14, weight: FontWeight.w600),
+          ),
+          trailing: const Icon(Icons.chevron_right, size: 18),
+          onTap: () {
+            onClose();
+            context.push(RouteNames.bagianAsetNotificationsPath);
+          },
+        ),
+      ],
+    );
+  }
+
+  // ── Bottom sheet menu (HP, lebar < 960): seperti semula ──
+  void _showProfileMenuBottomSheet(BuildContext context, dynamic user) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -196,91 +309,80 @@ class _BagianAsetDashboardScreenState
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 22,
-                      backgroundColor: _C.teal,
-                      child: Text(
-                        _initials(userName),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            userName,
-                            style: _font(size: 15, weight: FontWeight.w700),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Bagian Pengelolaan Aset',
-                            style: _font(size: 12, color: _C.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(
-                    Icons.person_outline_rounded,
-                    color: _C.navy,
-                  ),
-                  title: Text(
-                    'Profil Akun',
-                    style: _font(size: 14, weight: FontWeight.w600),
-                  ),
-                  trailing: const Icon(Icons.chevron_right, size: 18),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    context.push(RouteNames.profilePath);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(
-                    Icons.assignment_turned_in_outlined,
-                    color: _C.navy,
-                  ),
-                  title: Text(
-                    'Antrean Verifikasi Aset',
-                    style: _font(size: 14, weight: FontWeight.w600),
-                  ),
-                  trailing: const Icon(Icons.chevron_right, size: 18),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    context.push(RouteNames.bagianAsetVerificationsPath);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(
-                    Icons.notifications_none_rounded,
-                    color: _C.navy,
-                  ),
-                  title: Text(
-                    'Notifikasi',
-                    style: _font(size: 14, weight: FontWeight.w600),
-                  ),
-                  trailing: const Icon(Icons.chevron_right, size: 18),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    context.push(RouteNames.bagianAsetNotificationsPath);
-                  },
+                _buildMenuContent(
+                  context,
+                  user,
+                  () => Navigator.pop(sheetContext),
                 ),
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+
+  // ── Dropdown menu (desktop, lebar >= 960): menempel di bawah tombol ──
+  // Menutup saat: item dipilih (onClose), area luar ditekan (barrier),
+  // atau tombol kembali / Escape (route dialog).
+  void _showProfileMenuDropdown(
+    BuildContext context,
+    dynamic user,
+    GlobalKey triggerKey,
+  ) {
+    final renderBox =
+        triggerKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox == null) {
+      // Posisi tombol tidak ditemukan: fallback ke bottom sheet.
+      _showProfileMenuBottomSheet(context, user);
+      return;
+    }
+    final offset = renderBox.localToGlobal(Offset.zero);
+    final size = renderBox.size;
+    final screenWidth = MediaQuery.of(context).size.width;
+    // Tempel di bawah tombol; kalau tombol di kanan (avatar), geser ke kiri
+    // supaya dropdown selebar 320 tidak keluar layar.
+    final left = offset.dx + 320 > screenWidth - 16
+        ? screenWidth - 320 - 16
+        : offset.dx;
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.transparent,
+      barrierLabel: 'Tutup menu',
+      pageBuilder: (dialogContext, _, __) {
+        return Stack(
+          children: [
+            Positioned(
+              left: left,
+              top: offset.dy + size.height + 8,
+              width: 320,
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.18),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                    child: _buildMenuContent(
+                      context,
+                      user,
+                      () => Navigator.pop(dialogContext),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -436,9 +538,10 @@ class _BagianAsetDashboardScreenState
                     Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        onTap: () => _showProfileMenu(context, user),
+                        onTap: () => _showProfileMenu(context, user, _menuButtonKey),
                         borderRadius: BorderRadius.circular(999),
                         child: Container(
+                          key: _menuButtonKey,
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
@@ -538,9 +641,10 @@ class _BagianAsetDashboardScreenState
                         Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            onTap: () => _showProfileMenu(context, user),
+                            onTap: () => _showProfileMenu(context, user, _avatarKey),
                             borderRadius: BorderRadius.circular(999),
                             child: Container(
+                              key: _avatarKey,
                               width: 36,
                               height: 36,
                               decoration: BoxDecoration(
