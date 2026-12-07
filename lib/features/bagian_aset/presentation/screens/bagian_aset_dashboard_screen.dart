@@ -15,6 +15,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../mutation/domain/entities/mutation.dart';
@@ -418,7 +419,9 @@ class _BagianAsetDashboardScreenState
     final asyncMutations = ref.watch(bagianAsetAllMutationsProvider);
     final unreadCount = ref.watch(unreadNotificationCountProvider);
 
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: UserRole.bagianAset,
+      child: Scaffold(
       backgroundColor: _C.bg,
       body: RefreshIndicator(
         color: _C.teal,
@@ -465,6 +468,7 @@ class _BagianAsetDashboardScreenState
       bottomNavigationBar: CustomFloatingNavBar.scaffoldBottomBar(
         items: RoleNavConfig.getNavItemsForRole(UserRole.bagianAset),
       ),
+    ),
     );
   }
 

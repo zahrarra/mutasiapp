@@ -13,6 +13,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../mutation/domain/entities/mutation.dart';
@@ -108,7 +109,9 @@ class _PemohonDashboardScreenState
     final mutationsAsync = ref.watch(mutationListProvider);
     final unreadCount = ref.watch(unreadNotificationCountProvider);
 
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: UserRole.pemohon,
+      child: Scaffold(
       backgroundColor: _C.bg,
       body: RefreshIndicator(
         color: _C.navy,
@@ -160,6 +163,7 @@ class _PemohonDashboardScreenState
       bottomNavigationBar: CustomFloatingNavBar.scaffoldBottomBar(
         items: RoleNavConfig.getNavItemsForRole(UserRole.pemohon),
       ),
+    ),
     );
   }
 

@@ -17,6 +17,7 @@ import '../../../notification/domain/entities/notification_item.dart';
 import '../../../notification/presentation/providers/notification_provider.dart';
 import '../../../notification/presentation/widgets/notification_tile.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../../core/widgets/mutasiku_page_header.dart';
 
 class PemohonNotificationsScreen extends ConsumerWidget {
@@ -49,7 +50,9 @@ class PemohonNotificationsScreen extends ConsumerWidget {
         ? ref.watch(roleNotificationsProvider)
         : ref.watch(pemohonFallbackNotificationsProvider);
 
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: UserRole.pemohon,
+      child: Scaffold(
       backgroundColor: const Color(0xFFF6F8FA),
       body: Column(
         children: [
@@ -150,6 +153,7 @@ class PemohonNotificationsScreen extends ConsumerWidget {
       bottomNavigationBar: CustomFloatingNavBar.scaffoldBottomBar(
         items: RoleNavConfig.getNavItemsForRole(UserRole.pemohon),
       ),
+    ),
     );
   }
 }

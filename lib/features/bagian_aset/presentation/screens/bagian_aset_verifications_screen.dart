@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../../core/widgets/mutasiku_page_header.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -71,7 +72,9 @@ class _BagianAsetVerificationsScreenState
       BagianAsetStatusFilter.all => 'Semua Pengajuan',
     };
 
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: role,
+      child: Scaffold(
       backgroundColor: _C.background,
       extendBody: true,
       body: Column(
@@ -305,6 +308,7 @@ class _BagianAsetVerificationsScreenState
         currentRoute: RouteNames.bagianAsetVerificationsPath,
         onItemTap: (item) => context.go(item.route),
       ),
+    ),
     );
   }
 }

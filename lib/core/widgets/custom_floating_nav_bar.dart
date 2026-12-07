@@ -187,6 +187,13 @@ class CustomFloatingNavBar extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final screenWidth = MediaQuery.of(context).size.width;
+
+        // Desktop (>= 960px): bottom nav DISEMBUNYIKAN — navigasi hanya
+        // lewat sidebar kiri (DesktopSidebar, gaya Portum). Kembalikan
+        // widget kosong supaya Scaffold tidak menyisakan ruang di bawah.
+        // Di HP (< 960px) bottom nav tetap tampil seperti sekarang.
+        if (screenWidth >= 960) return const SizedBox.shrink();
+
         final double maxBarWidth;
         if (screenWidth >= 1024) {
           maxBarWidth = 640.0;

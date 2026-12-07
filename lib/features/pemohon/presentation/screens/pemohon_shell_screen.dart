@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 
 class PemohonShellScreen extends ConsumerWidget {
   final Widget child;
@@ -21,12 +22,15 @@ class PemohonShellScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: UserRole.pemohon,
+      child: Scaffold(
       extendBody: true,
       body: child,
       bottomNavigationBar: CustomFloatingNavBar.scaffoldBottomBar(
         items: RoleNavConfig.getNavItemsForRole(UserRole.pemohon),
       ),
+    ),
     );
   }
 }

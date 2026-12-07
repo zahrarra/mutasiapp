@@ -11,6 +11,7 @@ import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/services/connectivity_service.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../domain/entities/user_role.dart';
 import '../providers/auth_provider.dart';
 
@@ -60,7 +61,17 @@ class RoleDashboardLayout extends ConsumerWidget {
         : 'U';
     final roleBadgeLabel = _roleLabel(user?.role);
 
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: user?.role ?? UserRole.operator,
+      onItemTap: onNavDestinationSelected != null
+          ? (item) {
+              final idx = activeNavItems.indexOf(item);
+              if (idx != -1) {
+                onNavDestinationSelected!(idx);
+              }
+            }
+          : null,
+      child: Scaffold(
       backgroundColor: _LC.background,
       extendBody: true,
       body: Column(
@@ -147,6 +158,7 @@ class RoleDashboardLayout extends ConsumerWidget {
               }
             : null,
       ),
+    ),
     );
   }
 
