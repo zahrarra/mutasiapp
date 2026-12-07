@@ -7,7 +7,8 @@
 // Bagian Aset bertanggung jawab melakukan pemeriksaan dan verifikasi aset:
 // 1. Memeriksa keabsahan data aset, lokasi tujuan, dan SK SDM.
 // 2. Menentukan PIC baru jika pemohon tidak membawa aset (isAssetMovingWithApplicant == false).
-// 3. Memberikan keputusan Setujui atau Tolak melalui jendela/modal verifikasi.
+// 3. Memberikan verifikasi melalui jendela/modal verifikasi — Bagian Aset
+//    TIDAK dapat menolak (revisi alur Portum).
 // 4. Meneruskan pengajuan yang valid ke antrean Approval Pemimpin Divisi.
 
 import 'package:flutter/material.dart';
