@@ -1,10 +1,11 @@
 // lib/features/bagian_aset/presentation/widgets/bagian_aset_verification_modal.dart
 //
 // Modal Dialog Verifikasi Pengajuan Mutasi oleh Bagian Aset:
-// - Pilihan radio eksklusif: Setujui (Lolos verifikasi, teruskan ke Pimpinan/Kadiv) vs Tolak (Tolak & tutup pengajuan)
-// - Kolom Catatan Verifikasi / Instruksi (Opsional untuk Setujui, Wajib untuk Tolak)
-// - Penetapan PIC baru jika aset ditinggalkan / tidak ikut pemohon (khusus pilihan Setujui)
-// - Terintegrasi penuh dengan verifyAndForward (Setujui) dan guard penolakan sesuai kewenangan bisnis
+// - Verifikasi & teruskan ke Pimpinan/Kadiv (Bagian Aset TIDAK dapat menolak —
+//   revisi alur Portum: backend menghapus cabang tolak di verifyAsset).
+// - Kolom Catatan Verifikasi / Instruksi (Opsional).
+// - Penetapan PIC baru jika aset ditinggalkan / tidak ikut pemohon.
+// - Terintegrasi penuh dengan verifyAndForward.
 // - UI presisi 1:1 sesuai spesifikasi dan sistem desain MutasiKu.
 
 import 'dart:ui';
@@ -14,15 +15,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/widgets/app_feedback.dart';
-import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../mutation/domain/entities/mutation.dart';
 import '../../../mutation/presentation/providers/mutation_provider.dart';
 import '../providers/bagian_aset_verification_provider.dart';
-
-enum BagianAsetDecision {
-  approve,
-  reject,
-}
 
 /// Alur verifikasi Bagian Aset terpadu (single modal):
 /// - Membuka satu modal verifikasi Bagian Aset langsung.
@@ -34,13 +29,11 @@ Future<bool?> startBagianAsetVerificationFlow(
   BuildContext context, {
   required Mutation mutation,
   String? initialSelectedPicId,
-  BagianAsetDecision initialDecision = BagianAsetDecision.approve,
 }) async {
   return showBagianAsetVerificationModal(
     context,
     mutation: mutation,
     initialSelectedPicId: initialSelectedPicId,
-    initialDecision: initialDecision,
   );
 }
 
@@ -49,7 +42,6 @@ Future<bool?> showBagianAsetVerificationModal(
   BuildContext context, {
   required Mutation mutation,
   String? initialSelectedPicId,
-  BagianAsetDecision initialDecision = BagianAsetDecision.approve,
 }) {
   return showGeneralDialog<bool>(
     context: context,
@@ -60,7 +52,6 @@ Future<bool?> showBagianAsetVerificationModal(
     pageBuilder: (dialogCtx, anim1, anim2) => BagianAsetVerificationModal(
       mutation: mutation,
       initialSelectedPicId: initialSelectedPicId,
-      initialDecision: initialDecision,
     ),
     transitionBuilder: (dialogCtx, anim1, anim2, child) {
       final curved = CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic);
@@ -81,13 +72,11 @@ Future<bool?> showBagianAsetVerificationModal(
 class BagianAsetVerificationModal extends ConsumerStatefulWidget {
   final Mutation mutation;
   final String? initialSelectedPicId;
-  final BagianAsetDecision initialDecision;
 
   const BagianAsetVerificationModal({
     super.key,
     required this.mutation,
     this.initialSelectedPicId,
-    this.initialDecision = BagianAsetDecision.approve,
   });
 
   @override
@@ -97,7 +86,6 @@ class BagianAsetVerificationModal extends ConsumerStatefulWidget {
 
 class _BagianAsetVerificationModalState
     extends ConsumerState<BagianAsetVerificationModal> {
-  late BagianAsetDecision _decision;
   final _notesController = TextEditingController();
   String? _selectedPicId;
   bool _showValidationError = false;
@@ -107,10 +95,6 @@ class _BagianAsetVerificationModalState
   static const Color purpleLightBg = Color(0xFFFAF5FF);
   static const Color purpleBorder = Color(0xFF7C3AED);
 
-  static const Color redPrimary = Color(0xFF991B1B);
-  static const Color redLightBg = Color(0xFFFFF1F2);
-  static const Color redBorder = Color(0xFFE11D48);
-
   static const Color borderInactive = Color(0xFFE2E8F0);
   static const Color textDark = Color(0xFF1E293B);
   static const Color textMuted = Color(0xFF64748B);
@@ -118,7 +102,6 @@ class _BagianAsetVerificationModalState
   @override
   void initState() {
     super.initState();
-    _decision = widget.initialDecision;
     final candidatePic =
         widget.initialSelectedPicId ?? widget.mutation.targetPicId;
     if (_isPicValid(candidatePic)) {
@@ -167,19 +150,8 @@ class _BagianAsetVerificationModalState
 
     final notes = _notesController.text.trim();
 
-    // Validasi Tolak: Catatan alasan wajib diisi
-    if (_decision == BagianAsetDecision.reject) {
-      if (notes.isEmpty) {
-        AppFeedback.showError(
-          context,
-          'Catatan alasan penolakan wajib diisi.',
-        );
-        return;
-      }
-    }
-
-    // Validasi Setujui: PIC baru wajib jika aset ditinggalkan / butuh PIC baru
-    if (_decision == BagianAsetDecision.approve && _needsNewPic) {
+    // Validasi: PIC baru wajib jika aset ditinggalkan / butuh PIC baru
+    if (_needsNewPic) {
       if (!_isPicValid(_selectedPicId)) {
         setState(() => _showValidationError = true);
         AppFeedback.showError(
@@ -192,25 +164,13 @@ class _BagianAsetVerificationModalState
 
     setState(() => _isSubmitting = true);
 
-    bool success = false;
-
-    if (_decision == BagianAsetDecision.approve) {
-      success = await ref
-          .read(bagianAsetVerificationActionProvider.notifier)
-          .verifyAndForward(
-            mutationId: widget.mutation.id,
-            newPic: _selectedPicId,
-            notes: notes.isNotEmpty ? notes : null,
-          );
-    } else {
-      // Tolak: Dieksekusi melalui notifier dengan menjaga batas kewenangan bisnis
-      success = await ref
-          .read(bagianAsetVerificationActionProvider.notifier)
-          .reject(
-            mutationId: widget.mutation.id,
-            reason: notes,
-          );
-    }
+    final success = await ref
+        .read(bagianAsetVerificationActionProvider.notifier)
+        .verifyAndForward(
+          mutationId: widget.mutation.id,
+          newPic: _selectedPicId,
+          notes: notes.isNotEmpty ? notes : null,
+        );
 
     if (!mounted) return;
 
@@ -220,17 +180,10 @@ class _BagianAsetVerificationModalState
 
       Navigator.of(context).pop(true);
 
-      if (_decision == BagianAsetDecision.approve) {
-        AppFeedback.showSuccess(
-          context,
-          'Verifikasi berhasil. Pengajuan telah diteruskan ke Pemimpin Divisi.',
-        );
-      } else {
-        AppFeedback.showSuccess(
-          context,
-          'Pengajuan mutasi berhasil ditolak.',
-        );
-      }
+      AppFeedback.showSuccess(
+        context,
+        'Verifikasi berhasil. Pengajuan telah diteruskan ke Pemimpin Divisi.',
+      );
     } else {
       setState(() => _isSubmitting = false);
       final err = ref.read(bagianAsetVerificationActionProvider).error;
@@ -244,7 +197,6 @@ class _BagianAsetVerificationModalState
   @override
   Widget build(BuildContext context) {
     final m = widget.mutation;
-    final isApprove = _decision == BagianAsetDecision.approve;
 
     return Center(
       child: Material(
@@ -418,23 +370,35 @@ class _BagianAsetVerificationModalState
                     ),
                   ),
 
-                  // ── SECTION: KEPUTUSAN BAGIAN ASET * ──
+                  // ── INFO: pengajuan yang diverifikasi diteruskan ke Kadiv ──
+                  // Bagian Aset TIDAK dapat menolak (revisi alur Portum).
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 12, 24, 6),
-                    child: RichText(
-                      text: TextSpan(
-                        text: 'Keputusan Bagian Aset ',
-                        style: _m(
-                          size: 13,
-                          weight: FontWeight.w700,
-                          color: textDark,
-                        ),
-                        children: const [
-                          TextSpan(
-                            text: '*',
-                            style: TextStyle(
-                              color: Color(0xFFDC2626),
-                              fontWeight: FontWeight.bold,
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: purpleLightBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: purpleBorder),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(
+                            Icons.verified_rounded,
+                            size: 18,
+                            color: purplePrimary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Pengajuan yang diverifikasi akan diteruskan ke antrean Approval Pemimpin Divisi.',
+                              style: _m(
+                                size: 12,
+                                weight: FontWeight.w500,
+                                color: textDark,
+                                height: 1.4,
+                              ),
                             ),
                           ),
                         ],
@@ -442,60 +406,8 @@ class _BagianAsetVerificationModalState
                     ),
                   ),
 
-                  // ── DUA CARD RADIO: SETUJUI & TOLAK ──
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isWide = constraints.maxWidth > 380;
-                        final cards = [
-                          _buildDecisionCard(
-                            key: const Key('card_decision_approve'),
-                            decision: BagianAsetDecision.approve,
-                            title: 'Setujui',
-                            subtitle:
-                                'Lolos verifikasi, teruskan ke Pimpinan/Kadiv',
-                            isSelected: isApprove,
-                            primaryColor: purplePrimary,
-                            bgColor: purpleLightBg,
-                            borderColor: purpleBorder,
-                          ),
-                          _buildDecisionCard(
-                            key: const Key('card_decision_reject'),
-                            decision: BagianAsetDecision.reject,
-                            title: 'Tolak',
-                            subtitle: 'Tolak & tutup pengajuan',
-                            isSelected: !isApprove,
-                            primaryColor: redPrimary,
-                            bgColor: redLightBg,
-                            borderColor: redBorder,
-                          ),
-                        ];
-
-                        if (isWide) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: cards[0]),
-                              const SizedBox(width: 14),
-                              Expanded(child: cards[1]),
-                            ],
-                          );
-                        } else {
-                          return Column(
-                            children: [
-                              cards[0],
-                              const SizedBox(height: 10),
-                              cards[1],
-                            ],
-                          );
-                        }
-                      },
-                    ),
-                  ),
-
-                  // ── BAGIAN PEMILIHAN PIC BARU ASET (Hanya jika Setujui & butuh PIC) ──
-                  if (isApprove && _needsNewPic) ...[
+                  // ── BAGIAN PEMILIHAN PIC BARU ASET (Hanya jika butuh PIC) ──
+                  if (_needsNewPic) ...[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 14, 24, 4),
                       child: Column(
@@ -692,26 +604,12 @@ class _BagianAsetVerificationModalState
                   // ── SECTION: CATATAN VERIFIKASI / INSTRUKSI ──
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 18, 24, 6),
-                    child: RichText(
-                      text: TextSpan(
-                        text: isApprove
-                            ? 'Catatan Verifikasi / Instruksi (Opsional)'
-                            : 'Catatan Verifikasi / Alasan Penolakan ',
-                        style: _m(
-                          size: 12.5,
-                          weight: FontWeight.w700,
-                          color: textDark,
-                        ),
-                        children: [
-                          if (!isApprove)
-                            const TextSpan(
-                              text: '*',
-                              style: TextStyle(
-                                color: Color(0xFFDC2626),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                        ],
+                    child: Text(
+                      'Catatan Verifikasi / Instruksi (Opsional)',
+                      style: _m(
+                        size: 12.5,
+                        weight: FontWeight.w700,
+                        color: textDark,
                       ),
                     ),
                   ),
@@ -725,9 +623,8 @@ class _BagianAsetVerificationModalState
                       minLines: 3,
                       style: _m(size: 12.5, color: textDark),
                       decoration: InputDecoration(
-                        hintText: isApprove
-                            ? 'Catatan hasil verifikasi aset untuk Pemimpin Divisi...'
-                            : 'Jelaskan alasan penolakan dan instruksi penutupan pengajuan...',
+                        hintText:
+                            'Catatan hasil verifikasi aset untuk Pemimpin Divisi...',
                         hintStyle: _m(size: 12, color: const Color(0xFF94A3B8)),
                         filled: true,
                         fillColor: Colors.white,
@@ -745,8 +642,8 @@ class _BagianAsetVerificationModalState
                         focusedBorder: OutlineInputBorder(
                           borderRadius:
                               const BorderRadius.all(Radius.circular(10)),
-                          borderSide: BorderSide(
-                            color: isApprove ? purplePrimary : redBorder,
+                          borderSide: const BorderSide(
+                            color: purplePrimary,
                             width: 1.5,
                           ),
                         ),
@@ -790,9 +687,7 @@ class _BagianAsetVerificationModalState
                             key: const Key('btn_simpan_verifikasi_bagian_aset'),
                             onPressed: _isSubmitting ? null : _handleSubmit,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: isApprove
-                                  ? purplePrimary
-                                  : const Color(0xFFDC2626),
+                              backgroundColor: purplePrimary,
                               foregroundColor: Colors.white,
                               disabledBackgroundColor: const Color(0xFF94A3B8),
                               elevation: 0,
@@ -818,9 +713,7 @@ class _BagianAsetVerificationModalState
                                 : FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(
-                                      isApprove
-                                          ? 'Simpan Verifikasi Bagian Aset'
-                                          : 'Konfirmasi Penolakan',
+                                      'Simpan Verifikasi Bagian Aset',
                                       style: _m(
                                         size: 13,
                                         weight: FontWeight.w600,
@@ -837,96 +730,6 @@ class _BagianAsetVerificationModalState
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDecisionCard({
-    required Key key,
-    required BagianAsetDecision decision,
-    required String title,
-    required String subtitle,
-    required bool isSelected,
-    required Color primaryColor,
-    required Color bgColor,
-    required Color borderColor,
-  }) {
-    return InkWell(
-      key: key,
-      onTap: _isSubmitting
-          ? null
-          : () {
-              setState(() {
-                _decision = decision;
-              });
-            },
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isSelected ? bgColor : Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? borderColor : borderInactive,
-            width: isSelected ? 1.6 : 1.0,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: borderColor.withValues(alpha: 0.12),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Radio Indicator
-            Container(
-              margin: const EdgeInsets.only(top: 2),
-              width: 20,
-              height: 20,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected ? borderColor : const Color(0xFF94A3B8),
-                  width: isSelected ? 6.0 : 1.5,
-                ),
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 10),
-            // Text Content
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: _m(
-                      size: 14,
-                      weight: FontWeight.w700,
-                      color: isSelected ? primaryColor : textDark,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    style: _m(
-                      size: 11,
-                      weight: FontWeight.w400,
-                      color: textMuted,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );
