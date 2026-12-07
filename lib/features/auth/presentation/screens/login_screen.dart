@@ -7,7 +7,7 @@
 // Arsitektur UI:
 // - Desktop / Laptop (>= 960px):
 //   * Split-screen sesuai mockup login MutasiKu: latar gradien teal gelap penuh layar.
-//   * Kiri (55%): Panel hero — logo "M" + MutasiKu, headline 3 baris
+//   * Kiri (55%): Panel hero — logo asli MutasiKu, headline 3 baris
 //     "Mutasi Aset / Lebih Cepat / & Terlacak.", deskripsi singkat,
 //     2 kartu fitur bersebelahan, footer © 2026 PT Bank Sulteng.
 //   * Kanan (45%): Kartu login putih membulat + bayangan — judul "Masuk ke Akun",
@@ -449,25 +449,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Brand: logo "M" + MutasiKu + subjudul divisi.
+                  // Brand: logo asli MutasiKu + subjudul divisi.
                   Row(
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: _LoginTheme.splitButtonBlue,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Center(
-                          child: Text(
-                            'M',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.asset(
+                          'assets/icons/ikon_mutasiku.png',
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -583,29 +574,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
 
   Widget _buildBrandEmblem({required double size, required double radius}) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: const Color(0xFF002233),
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: _LoginTheme.teal400.withValues(alpha: 0.35),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: _LoginTheme.teal400.withValues(alpha: 0.22),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Center(
-        child: CustomPaint(
-          size: Size(size * 0.72, size * 0.72),
-          painter: const _MutasiKuEmblemRibbonPainter(),
-        ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: Image.asset(
+        'assets/icons/ikon_mutasiku.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
       ),
     );
   }
@@ -1442,88 +1417,4 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ],
     );
   }
-}
-
-/// CustomPainter untuk Dynamic S / Ikon Pita Pertukaran Ganda
-class _MutasiKuEmblemRibbonPainter extends CustomPainter {
-  const _MutasiKuEmblemRibbonPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.width / 120.0;
-    canvas.save();
-    canvas.scale(scale, scale);
-
-    // 1. Kapsul / pita atas mengarah ke kanan (Putih)
-    final topPath = Path()
-      ..moveTo(38, 42)
-      ..cubicTo(38, 35.37, 43.37, 30, 50, 30)
-      ..lineTo(70, 30)
-      ..cubicTo(76.63, 30, 82, 35.37, 82, 42)
-      ..cubicTo(82, 48.63, 76.63, 54, 70, 54)
-      ..lineTo(54, 54)
-      ..cubicTo(47.37, 54, 42, 59.37, 42, 66);
-
-    final topPaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 7.5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    canvas.drawPath(topPath, topPaint);
-
-    // 2. Kapsul / pita bawah mengarah ke kiri (Gradien Aksen: Cyan ke Teal)
-    final bottomPath = Path()
-      ..moveTo(82, 54)
-      ..cubicTo(82, 60.63, 76.63, 66, 70, 66)
-      ..lineTo(50, 66)
-      ..cubicTo(43.37, 66, 38, 71.37, 38, 78)
-      ..cubicTo(38, 84.63, 43.37, 90, 50, 90)
-      ..lineTo(70, 90)
-      ..cubicTo(76.63, 90, 82, 84.63, 82, 78);
-
-    final bottomPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: [Color(0xFF0284C7), Color(0xFF14B8A6)],
-      ).createShader(const Rect.fromLTWH(38, 54, 44, 36))
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 7.5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    canvas.drawPath(bottomPath, bottomPaint);
-
-    // 3. Penanda aksen panah penunjuk arah pada alur perpindahan
-    final topArrow = Path()
-      ..moveTo(76, 26)
-      ..lineTo(84, 30)
-      ..lineTo(76, 34)
-      ..close();
-    canvas.drawPath(
-      topArrow,
-      Paint()
-        ..color = const Color(0xFF38BDF8)
-        ..style = PaintingStyle.fill,
-    );
-
-    final bottomArrow = Path()
-      ..moveTo(44, 86)
-      ..lineTo(36, 90)
-      ..lineTo(44, 94)
-      ..close();
-    canvas.drawPath(
-      bottomArrow,
-      Paint()
-        ..color = const Color(0xFF2DD4BF)
-        ..style = PaintingStyle.fill,
-    );
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
