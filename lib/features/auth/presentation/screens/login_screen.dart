@@ -6,13 +6,13 @@
 //
 // Arsitektur UI:
 // - Desktop / Laptop (>= 960px):
-//   * Split-screen sesuai mockup login MutasiKu: latar gradien navy gelap penuh layar.
+//   * Split-screen sesuai mockup login MutasiKu: latar gradien teal gelap penuh layar.
 //   * Kiri (55%): Panel hero — logo "M" + MutasiKu, headline 3 baris
 //     "Mutasi Aset / Lebih Cepat / & Terlacak.", deskripsi singkat,
 //     2 kartu fitur bersebelahan, footer © 2026 PT Bank Sulteng.
 //   * Kanan (45%): Kartu login putih membulat + bayangan — judul "Masuk ke Akun",
 //     field Username & Password, Remember Me + Forgot Password?,
-//     tombol Login gradien biru, catatan "Hubungi Administrator".
+//     tombol Login gradien teal, catatan "Hubungi Administrator".
 // - Ponsel / Tablet (< 960px):
 //   * Tata letak satu kolom responsif yang mempertahankan gaya visual yang persis.
 //   * Input yang rapi, fleksibel, ramah sentuhan, tanpa overflow, tanpa pergeseran horizontal.
@@ -32,19 +32,23 @@ import '../providers/auth_provider.dart';
 
 /// Token desain sesuai baseline Stitch Halaman Login (Executive Redesign)
 abstract final class _LoginTheme {
-  // Palet Warna Brand & Biru Dongker
+  // Palet Warna Brand
   static const Color brandNavy = Color(0xFF13384D); // Tombol CTA Utama
 
-  // Gradien & aksen split-screen desktop (mockup login MutasiKu)
-  static const Color splitNavyStart = Color(0xFF0B2545);
-  static const Color splitNavyMid = Color(0xFF13315C);
-  static const Color splitNavyEnd = Color(0xFF1D4E89);
-  static const Color splitAccent = Color(0xFF7FB3E8);
-  static const Color splitButtonBlue = Color(0xFF2E7CC7);
-
-  // Palet Warna Teal & Cyan
+  // Palet Warna Teal & Cyan (hijau-teal asli MutasiKu)
   static const Color teal = Color(0xFF0F766E);
   static const Color teal400 = Color(0xFF2DD4BF);
+  static const Color teal500 = Color(0xFF14B8A6);
+
+  // Gradien latar split-screen desktop hijau-teal (mockup login MutasiKu)
+  static const Color navy900 = Color(0xFF001A27);
+  static const Color navy850 = Color(0xFF00273A);
+  static const Color navy800 = Color(0xFF06344D);
+  static const Color splitNavyStart = navy900;
+  static const Color splitNavyMid = navy850;
+  static const Color splitNavyEnd = navy800;
+  static const Color splitAccent = teal400;
+  static const Color splitButtonBlue = teal;
 
   // Permukaan & Latar Belakang
   static const Color backgroundLight = Color(0xFFF8FAFC);
@@ -354,6 +358,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               _LoginTheme.splitNavyMid,
               _LoginTheme.splitNavyEnd,
             ],
+            stops: [0.0, 0.45, 1.0],
           ),
         ),
         child: Stack(
@@ -369,7 +374,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   height: 360,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.06),
+                    color: _LoginTheme.teal400.withValues(alpha: 0.12),
                   ),
                 ),
               ),
@@ -383,7 +388,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   height: 420,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.05),
+                    color: _LoginTheme.teal400.withValues(alpha: 0.07),
                   ),
                 ),
               ),
@@ -716,7 +721,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             // Baris Utilitas: Remember Me & Forgot Password?
             _buildDesktopUtilityRow(),
             const SizedBox(height: 22),
-            // CTA Utama: Tombol Login gradien biru
+            // CTA Utama: Tombol Login gradien teal
             _buildDesktopSubmitButton(loading),
             const SizedBox(height: 22),
             Center(
@@ -843,8 +848,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
                 colors: [
-                  _LoginTheme.splitNavyEnd,
-                  _LoginTheme.splitButtonBlue,
+                  _LoginTheme.teal,
+                  _LoginTheme.teal500,
                 ],
               ),
               borderRadius: BorderRadius.circular(10),
