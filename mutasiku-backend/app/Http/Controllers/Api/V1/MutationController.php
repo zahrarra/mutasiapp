@@ -907,7 +907,8 @@ class MutationController extends Controller
     }
 
     /**
-     * Pemohon confirm: transitions from 'menunggu_konfirmasi_pemohon' to 'selesai' (sesuai) or 'menunggu_verifikasi_bagian_aset' (tidak_sesuai).
+     * Pemohon confirm: transitions from 'menunggu_konfirmasi_pemohon' to 'selesai' (sesuai).
+     * Konfirmasi 'Tidak Sesuai' sudah tidak tersedia (HTTP 422); tidak ada lagi putaran kembali ke Bagian Aset.
      */
     public function confirm(ConfirmMutationRequest $request, string|int $id): JsonResponse
     {
@@ -1003,105 +1004,22 @@ class MutationController extends Controller
             ], 200);
         }
 
-        // Jika tidak sesuai: kembalikan ke Bagian Aset, asset tidak berubah
-        DB::transaction(function () use ($mutation, $request, $user, $statusBefore) {
-            $mutation->status = 'menunggu_verifikasi_bagian_aset';
-            $mutation->return_reason = (string) $request->input('reason');
-            $mutation->discrepancy_reason = (string) $request->input('reason');
-            $mutation->save();
-
-            MutationStatusHistory::create([
-                'mutation_id' => $mutation->id,
-                'user_id' => $user->id,
-                'role' => $user->role?->name ?? 'pemohon',
-                'action' => 'confirm_tidak_sesuai',
-                'status_from' => $statusBefore,
-                'status_to' => $mutation->status,
-                'notes' => (string) $request->input('reason'),
-            ]);
-
-            $this->notifyRole('bagian_aset', new MutationStatusChangedNotification(
-                mutation: $mutation,
-                title: 'Konfirmasi Fisik Tidak Sesuai',
-                message: "Pemohon melaporkan ketidaksesuaian fisik pada mutasi {$mutation->ticket_number} dan dikembalikan ke Bagian Aset.",
-                action: 'confirm_tidak_sesuai',
-                status: 'menunggu_verifikasi_bagian_aset'
-            ));
-        });
-
-        $this->loadMutationRelations($mutation);
-
+        // Konfirmasi 'Tidak Sesuai' sudah tidak tersedia: pengajuan tidak lagi dikembalikan ke Bagian Aset.
         return response()->json([
-            'success' => true,
-            'message' => 'Laporan ketidaksesuaian berhasil dikirim. Pengajuan dikembalikan ke Bagian Aset.',
-            'data' => new MutationResource($mutation),
-        ], 200);
+            'success' => false,
+            'message' => 'Konfirmasi "Tidak Sesuai" sudah tidak tersedia. Pengajuan yang sudah disetujui Pemimpin Divisi hanya dapat dikonfirmasi Sesuai oleh Pemohon.',
+        ], 422);
     }
 
     /**
-     * Pemohon report discrepancy: transitions from 'menunggu_konfirmasi_pemohon' back to 'menunggu_verifikasi_bagian_aset'.
+     * Pemohon report discrepancy: DINONAKTIFKAN. Mengembalikan HTTP 410 Gone; pengembalian ke Bagian Aset sudah tidak tersedia.
      */
     public function reportDiscrepancy(ReportDiscrepancyMutationRequest $request, string|int $id): JsonResponse
     {
-        $user = $request->user()->loadMissing('role');
-        $mutation = Mutation::find($id);
-
-        if (! $mutation) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pengajuan mutasi tidak ditemukan.',
-            ], 404);
-        }
-
-        if ($mutation->applicant_id !== $user->id) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Anda tidak memiliki hak akses untuk melaporkan mutasi ini.',
-            ], 403);
-        }
-
-        if ($mutation->status !== 'menunggu_konfirmasi_pemohon') {
-            return response()->json([
-                'success' => false,
-                'message' => "Status pengajuan saat ini ({$mutation->status}) tidak valid untuk pelaporan ketidaksesuaian Pemohon.",
-            ], 409);
-        }
-
-        $statusBefore = $mutation->status;
-        $reason = (string) $request->input('reason');
-
-        DB::transaction(function () use ($mutation, $reason, $user, $statusBefore) {
-            $mutation->status = 'menunggu_verifikasi_bagian_aset';
-            $mutation->discrepancy_reason = $reason;
-            $mutation->return_reason = $reason;
-            $mutation->save();
-
-            MutationStatusHistory::create([
-                'mutation_id' => $mutation->id,
-                'user_id' => $user->id,
-                'role' => $user->role?->name ?? 'pemohon',
-                'action' => 'report_discrepancy',
-                'status_from' => $statusBefore,
-                'status_to' => $mutation->status,
-                'notes' => $reason,
-            ]);
-
-            $this->notifyRole('bagian_aset', new MutationStatusChangedNotification(
-                mutation: $mutation,
-                title: 'Konfirmasi Fisik Tidak Sesuai',
-                message: "Pemohon melaporkan ketidaksesuaian fisik pada mutasi {$mutation->ticket_number} dan dikembalikan ke Bagian Aset.",
-                action: 'confirm_tidak_sesuai',
-                status: 'menunggu_verifikasi_bagian_aset'
-            ));
-        });
-
-        $this->loadMutationRelations($mutation);
-
         return response()->json([
-            'success' => true,
-            'message' => 'Laporan ketidaksesuaian berhasil dikirim. Pengajuan dikembalikan ke Bagian Aset.',
-            'data' => new MutationResource($mutation),
-        ], 200);
+            'success' => false,
+            'message' => 'Pelaporan ketidaksesuaian (Tidak Sesuai) sudah tidak tersedia. Pengajuan yang sudah disetujui Pemimpin Divisi hanya dapat dikonfirmasi Sesuai oleh Pemohon.',
+        ], 410);
     }
 
     /**
