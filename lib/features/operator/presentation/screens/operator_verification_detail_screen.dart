@@ -14,6 +14,7 @@ import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/utils/wita_time_helper.dart';
+import '../../../../core/widgets/app_feedback.dart';
 import '../../../../core/widgets/document_preview_dialog.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../asset/domain/entities/asset.dart';
@@ -559,7 +560,7 @@ class OperatorVerificationDetailScreen extends ConsumerWidget {
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Pengajuan belum lengkap. Dokumen SK SDM atau data wajib belum terpenuhi sehingga tidak dapat diteruskan ke Bagian Aset.',
+                              'Pengajuan belum lengkap. Dokumen SK SDM atau data wajib belum terpenuhi sehingga tidak dapat diteruskan ke Bagian Aset. Gunakan tombol Tolak bila data tidak dapat dilengkapi.',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: Color(0xFFB42318),
@@ -570,45 +571,89 @@ class OperatorVerificationDetailScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      key: const Key('btn_verifikasi_valid'),
-                      onPressed: (actionState.isLoading || !isDataComplete)
-                          ? null
-                          : () => _executeVerification(context, ref, mutation),
-                      icon: actionState.isLoading
-                          ? const SizedBox(
-                              height: 18,
-                              width: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.check_circle_rounded, size: 19),
-                      label: const Text(
-                        'Teruskan ke Bagian Aset',
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('btn_tolak_operator'),
+                          onPressed: actionState.isLoading
+                              ? null
+                              : () =>
+                                  _executeReject(context, ref, mutation),
+                          icon: const Icon(
+                            Icons.cancel_outlined,
+                            size: 19,
+                          ),
+                          label: const Text(
+                            'Tolak',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _C.error,
+                            side: BorderSide(
+                              color: _C.error.withValues(alpha: 0.5),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
                         ),
                       ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _C.primaryContainer,
-                        disabledBackgroundColor: _C.primaryContainer.withValues(alpha: 0.35),
-                        foregroundColor: Colors.white,
-                        disabledForegroundColor: Colors.white.withValues(alpha: 0.6),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton.icon(
+                          key: const Key('btn_verifikasi_valid'),
+                          onPressed: (actionState.isLoading || !isDataComplete)
+                              ? null
+                              : () =>
+                                  _executeVerification(context, ref, mutation),
+                          icon: actionState.isLoading
+                              ? const SizedBox(
+                                  height: 18,
+                                  width: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 19,
+                                ),
+                          label: const Text(
+                            'Teruskan ke Bagian Aset',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _C.primaryContainer,
+                            disabledBackgroundColor:
+                                _C.primaryContainer.withValues(alpha: 0.35),
+                            foregroundColor: Colors.white,
+                            disabledForegroundColor:
+                                Colors.white.withValues(alpha: 0.6),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
               ),
@@ -2125,6 +2170,142 @@ class OperatorVerificationDetailScreen extends ConsumerWidget {
 
     if (verified == true && context.mounted) {
       _showVerifySuccessDialog(context, ref, mutation);
+    }
+  }
+
+  // ── EKSEKUSI PENOLAKAN (Revisi alur Portum) ───────────────────────────────
+  //
+  // Operator kini berwenang menolak pengajuan yang datanya tidak lengkap
+  // (POST /mutations/{id}/reject-by-operator). Alasan penolakan wajib diisi;
+  // dialog tidak mengirim apa pun selama alasan masih kosong.
+  Future<void> _executeReject(
+    BuildContext context,
+    WidgetRef ref,
+    Mutation mutation,
+  ) async {
+    final reasonController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final reason = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: _C.errorLight,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.cancel_outlined,
+                color: _C.error,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Tolak Pengajuan',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: _C.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Pengajuan akan ditolak karena data tidak lengkap. '
+                'Pemohon dapat mengajukan ulang pengajuan baru.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _C.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: reasonController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: 'Alasan Penolakan *',
+                  hintText: 'Jelaskan data yang tidak lengkap...',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Alasan penolakan wajib diisi';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (!(formKey.currentState?.validate() ?? false)) return;
+              Navigator.of(ctx).pop(reasonController.text.trim());
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _C.error,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Tolak Pengajuan'),
+          ),
+        ],
+      ),
+    );
+
+    reasonController.dispose();
+
+    if (reason == null || reason.trim().isEmpty || !context.mounted) return;
+
+    final success = await ref
+        .read(verificationActionProvider.notifier)
+        .reject(mutationId: mutation.id, reason: reason.trim());
+
+    if (!context.mounted) return;
+
+    if (success) {
+      AppFeedback.showSuccess(
+        context,
+        'Pengajuan ditolak. Pemohon dapat mengajukan ulang pengajuan baru.',
+      );
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        try {
+          context.go(RouteNames.operatorMutationsPath);
+        } catch (_) {}
+      }
+    } else {
+      final err = ref.read(verificationActionProvider).error;
+      AppFeedback.showError(
+        context,
+        err ?? 'Gagal menolak pengajuan mutasi.',
+      );
     }
   }
 
