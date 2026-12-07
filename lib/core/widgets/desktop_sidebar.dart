@@ -7,14 +7,14 @@
 // CustomFloatingNavBar.scaffoldBottomBar) dan navigasi hanya lewat sidebar
 // kiri ini. Di HP (< 960px) sidebar tidak tampil; bottom nav tetap dipakai.
 //
-// Gaya MutasiKu: lebar 270px, gradien hijau-teal #001A27 → #00273A → #06344D
-// (sama seperti halaman login), teks putih, sisi kanan lurus tanpa sudut
-// membulat (kotak), bayangan besar. Label seksi huruf kecil 10px bold
-// uppercase tracking lebar warna putih 40%. Item: ikon 18px + label 12.5px,
-// padding vertikal 8px horizontal 12px, rounded-xl. Item aktif: latar putih,
-// teks teal gelap #06344D bold, bayangan kecil, chevron "▸" di kanan warna
-// brand. Item tidak aktif: teks putih 90%, hover latar putih 10%. Badge
-// jumlah (kuning amber) di item Notifikasi.
+// Gaya MutasiKu: lebar 270px, gradien teal #0F766E → #0D9488 → #14B8A6
+// (lebih terang dari halaman login, tetap teal MutasiKu), teks putih, sisi
+// kanan lurus tanpa sudut membulat (kotak), bayangan besar. Label seksi
+// huruf kecil 10px bold uppercase tracking lebar warna putih 60%. Item:
+// ikon 18px + label 12.5px, padding vertikal 8px horizontal 12px,
+// rounded-xl. Item aktif: latar putih, teks teal #0F766E bold, bayangan
+// kecil, chevron "▸" di kanan warna brand. Item tidak aktif: teks putih,
+// hover latar putih 20%. Badge jumlah (kuning amber) di item Notifikasi.
 //
 // Item menu TIDAK diduplikasi di sini — dipakai ulang dari
 // RoleNavConfig.getNavItemsForRole(role) yang sama dengan bottom nav,
@@ -33,15 +33,17 @@ import '../../features/auth/presentation/providers/auth_provider.dart';
 import '../../features/notification/presentation/providers/notification_provider.dart';
 import 'custom_floating_nav_bar.dart';
 
-/// Warna sidebar — gradien hijau-teal MutasiKu (sama seperti halaman login).
+/// Warna sidebar — gradien teal MutasiKu yang lebih terang.
 abstract final class _SB {
-  static const tealTop = Color(0xFF001A27);
-  static const tealMid = Color(0xFF00273A);
-  static const tealBottom = Color(0xFF06344D);
-  static const brandDark = Color(0xFF06344D);
+  static const tealTop = Color(0xFF0F766E);
+  static const tealMid = Color(0xFF0D9488);
+  static const tealBottom = Color(0xFF14B8A6);
+  static const brandDark = Color(0xFF0F766E);
   static const amberBadgeBg = Color(0xFFFBBF24);
   static const amberBadgeText = Color(0xFF78350F);
-  static const logoutText = Color(0xFFFCA5A5);
+  // Putih (bukan merah muda): merah muda pucat tidak terbaca di atas
+  // gradien teal terang.
+  static const logoutText = Colors.white;
 }
 
 /// Sidebar desktop MutasiKu untuk satu [role].
@@ -318,7 +320,7 @@ class DesktopSidebar extends ConsumerWidget {
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.65),
+                        color: Colors.white.withValues(alpha: 0.8),
                         decoration: TextDecoration.none,
                       ),
                     ),
@@ -332,7 +334,7 @@ class DesktopSidebar extends ConsumerWidget {
                   children: [
                     CircleAvatar(
                       radius: 20,
-                      backgroundColor: Colors.white.withValues(alpha: 0.15),
+                      backgroundColor: Colors.white.withValues(alpha: 0.25),
                       child: Text(
                         _initials(name),
                         style: GoogleFonts.plusJakartaSans(
@@ -365,7 +367,7 @@ class DesktopSidebar extends ConsumerWidget {
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
-                              color: Colors.white.withValues(alpha: 0.6),
+                              color: Colors.white.withValues(alpha: 0.75),
                               decoration: TextDecoration.none,
                             ),
                           ),
@@ -384,7 +386,7 @@ class DesktopSidebar extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 10,
-                        color: Colors.white.withValues(alpha: 0.5),
+                        color: Colors.white.withValues(alpha: 0.7),
                         decoration: TextDecoration.none,
                       ),
                     ),
@@ -394,7 +396,7 @@ class DesktopSidebar extends ConsumerWidget {
               ],
 
               Divider(
-                color: Colors.white.withValues(alpha: 0.12),
+                color: Colors.white.withValues(alpha: 0.25),
                 height: 1,
               ),
               const SizedBox(height: 16),
@@ -407,7 +409,7 @@ class DesktopSidebar extends ConsumerWidget {
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white.withValues(alpha: 0.4),
+                    color: Colors.white.withValues(alpha: 0.6),
                     letterSpacing: 1.5,
                     decoration: TextDecoration.none,
                   ),
@@ -425,7 +427,7 @@ class DesktopSidebar extends ConsumerWidget {
                 final bg = isActive ? Colors.white : Colors.transparent;
                 final fg = isActive
                     ? _SB.brandDark
-                    : Colors.white.withValues(alpha: 0.9);
+                    : Colors.white;
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 4),
@@ -438,7 +440,7 @@ class DesktopSidebar extends ConsumerWidget {
                       onTap: () => _onTap(context, item, isActive),
                       hoverColor: isActive
                           ? Colors.white
-                          : Colors.white.withValues(alpha: 0.1),
+                          : Colors.white.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -512,7 +514,7 @@ class DesktopSidebar extends ConsumerWidget {
 
               // ── Keluar ───────────────────────────────────────────────────
               Divider(
-                color: Colors.white.withValues(alpha: 0.12),
+                color: Colors.white.withValues(alpha: 0.25),
                 height: 1,
               ),
               const SizedBox(height: 8),
@@ -521,7 +523,7 @@ class DesktopSidebar extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: InkWell(
                   onTap: () => _confirmLogout(context, ref),
-                  hoverColor: Colors.white.withValues(alpha: 0.1),
+                  hoverColor: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
