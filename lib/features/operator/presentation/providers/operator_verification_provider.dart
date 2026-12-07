@@ -414,8 +414,14 @@ class VerificationActionNotifier
             'Pengajuan mutasi ditolak karena data tidak lengkap.',
         result: result.data,
       );
-      // Invalidate list agar ter-refresh
-      invalidateAllRoleMutationProviders(ref, mutationId);
+      // Invalidate HANYA daftar (list), bukan detail.
+      // Layar detail masih tampil dan langsung di-pop setelah tolak berhasil.
+      // Kalau provider detail ikut di-invalidate di sini, layar detail akan
+      // rebuild sesaat (loading -> refetch data berstatus ditolak) sebelum
+      // sempat tertutup — itulah yang memunculkan kilatan layar merah.
+      // Provider detail di-invalidate ulang saat detail dibuka kembali
+      // (lihat operator_mutations_screen.dart), jadi data tetap segar.
+      invalidateAllRoleMutationProviders(ref, mutationId, false);
       return true;
     } else if (result is AppFailure<Mutation>) {
       state = VerificationActionState(

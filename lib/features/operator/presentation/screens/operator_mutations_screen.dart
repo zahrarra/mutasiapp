@@ -567,7 +567,14 @@ class _OperatorMutationsScreenState
           final item = mutations[index];
           return _MutationCard(
             mutation: item,
-            onTap: () => context.push('/operator/mutations/${item.id}'),
+            onTap: () {
+              // Muat ulang detail agar selalu segar saat dibuka.
+              // Provider detail sengaja TIDAK di-invalidate saat tolak
+              // (lihat VerificationActionNotifier.reject) supaya layar
+              // detail tidak rebuild sesaat sebelum di-pop.
+              ref.invalidate(operatorMutationDetailProvider(item.id));
+              context.push('/operator/mutations/${item.id}');
+            },
           );
         },
       ),
