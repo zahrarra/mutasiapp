@@ -13,6 +13,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../mutation/domain/entities/mutation.dart';
@@ -43,6 +44,8 @@ class OperatorDashboardScreen extends ConsumerStatefulWidget {
 class _OperatorDashboardScreenState
     extends ConsumerState<OperatorDashboardScreen> {
   final _searchController = TextEditingController();
+  // Kunci posisi tombol hamburger: dropdown desktop menempel di bawahnya.
+  final GlobalKey _menuButtonKey = GlobalKey();
   String _query = '';
 
   @override
@@ -109,8 +112,131 @@ class _OperatorDashboardScreenState
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
-  void _showMenu(BuildContext context, dynamic user) {
+  void _showMenu(BuildContext context, dynamic user, [GlobalKey? triggerKey]) {
+    if (MediaQuery.of(context).size.width >= 960) {
+      _showMenuDropdown(context, user, triggerKey ?? _menuButtonKey);
+      return;
+    }
+    _showMenuBottomSheet(context, user);
+  }
+
+  /// Isi menu profil — dipakai bersama oleh bottom sheet (HP) dan dropdown
+  /// (desktop). [onClose] menutup menu yang sedang tampil.
+  Widget _buildMenuContent(
+    BuildContext context,
+    dynamic user,
+    VoidCallback onClose,
+  ) {
     final userName = user?.name ?? 'Operator';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: _C.tealAccent,
+              child: Text(
+                _initials(userName),
+                style: _font(
+                  size: 13,
+                  weight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    userName,
+                    style: _font(
+                      size: 15,
+                      weight: FontWeight.w700,
+                      color: _C.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _C.teal.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'Operator',
+                      style: _font(
+                        size: 11,
+                        weight: FontWeight.w700,
+                        color: _C.teal,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const Divider(height: 1),
+        const SizedBox(height: 8),
+        ListTile(
+          leading: const Icon(
+            Icons.fact_check_outlined,
+            color: _C.navy,
+          ),
+          title: Text('Pengajuan Masuk', style: _font(size: 14)),
+          onTap: () {
+            onClose();
+            context.push(RouteNames.operatorMutationsPath);
+          },
+        ),
+        ListTile(
+          leading: const Icon(
+            Icons.notifications_none_rounded,
+            color: _C.navy,
+          ),
+          title: Text('Notifikasi', style: _font(size: 14)),
+          onTap: () {
+            onClose();
+            context.push(RouteNames.operatorNotificationsPath);
+          },
+        ),
+        ListTile(
+          leading: const Icon(
+            Icons.person_outline_rounded,
+            color: _C.navy,
+          ),
+          title: Text('Profil Pengguna', style: _font(size: 14)),
+          onTap: () {
+            onClose();
+            context.push(RouteNames.profilePath);
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.logout_rounded, color: Colors.red),
+          title: Text(
+            'Keluar',
+            style: _font(size: 14, color: Colors.red),
+          ),
+          onTap: () {
+            onClose();
+            ref.read(authStateProvider.notifier).logout();
+          },
+        ),
+      ],
+    );
+  }
+
+  // ── Bottom sheet menu (HP, lebar < 960): seperti semula ──
+  void _showMenuBottomSheet(BuildContext context, dynamic user) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -133,109 +259,80 @@ class _OperatorDashboardScreenState
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor: _C.tealAccent,
-                      child: Text(
-                        _initials(userName),
-                        style: _font(
-                          size: 13,
-                          weight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            userName,
-                            style: _font(
-                              size: 15,
-                              weight: FontWeight.w700,
-                              color: _C.textPrimary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _C.teal.withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'Operator',
-                              style: _font(
-                                size: 11,
-                                weight: FontWeight.w700,
-                                color: _C.teal,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Divider(height: 1),
-                const SizedBox(height: 8),
-                ListTile(
-                  leading: const Icon(
-                    Icons.fact_check_outlined,
-                    color: _C.navy,
-                  ),
-                  title: Text('Pengajuan Masuk', style: _font(size: 14)),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    context.push(RouteNames.operatorMutationsPath);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(
-                    Icons.notifications_none_rounded,
-                    color: _C.navy,
-                  ),
-                  title: Text('Notifikasi', style: _font(size: 14)),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    context.push(RouteNames.operatorNotificationsPath);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(
-                    Icons.person_outline_rounded,
-                    color: _C.navy,
-                  ),
-                  title: Text('Profil Pengguna', style: _font(size: 14)),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    context.push(RouteNames.profilePath);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.logout_rounded, color: Colors.red),
-                  title: Text(
-                    'Keluar',
-                    style: _font(size: 14, color: Colors.red),
-                  ),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    ref.read(authStateProvider.notifier).logout();
-                  },
+                _buildMenuContent(
+                  context,
+                  user,
+                  () => Navigator.pop(sheetContext),
                 ),
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+
+  // ── Dropdown menu (desktop, lebar >= 960): menempel di bawah tombol ──
+  // Menutup saat: item dipilih (onClose), area luar ditekan (barrier),
+  // atau tombol kembali / Escape (route dialog).
+  void _showMenuDropdown(
+    BuildContext context,
+    dynamic user,
+    GlobalKey triggerKey,
+  ) {
+    final renderBox =
+        triggerKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox == null) {
+      // Posisi tombol tidak ditemukan: fallback ke bottom sheet.
+      _showMenuBottomSheet(context, user);
+      return;
+    }
+    final offset = renderBox.localToGlobal(Offset.zero);
+    final size = renderBox.size;
+    final screenWidth = MediaQuery.of(context).size.width;
+    // Tempel di bawah tombol; kalau tombol di kanan (avatar), geser ke kiri
+    // supaya dropdown selebar 320 tidak keluar layar.
+    final left = offset.dx + 320 > screenWidth - 16
+        ? screenWidth - 320 - 16
+        : offset.dx;
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.transparent,
+      barrierLabel: 'Tutup menu',
+      pageBuilder: (dialogContext, _, _) {
+        return Stack(
+          children: [
+            Positioned(
+              left: left,
+              top: offset.dy + size.height + 8,
+              width: 320,
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.18),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                    child: _buildMenuContent(
+                      context,
+                      user,
+                      () => Navigator.pop(dialogContext),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );
@@ -249,7 +346,9 @@ class _OperatorDashboardScreenState
     final asyncMutations = ref.watch(operatorAllMutationsProvider);
     final unreadCount = ref.watch(unreadNotificationCountProvider);
 
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: UserRole.operator,
+      child: Scaffold(
       backgroundColor: _C.bg,
       body: RefreshIndicator(
         color: _C.teal,
@@ -295,6 +394,7 @@ class _OperatorDashboardScreenState
       bottomNavigationBar: CustomFloatingNavBar.scaffoldBottomBar(
         items: RoleNavConfig.getNavItemsForRole(UserRole.operator),
       ),
+    ),
     );
   }
 
@@ -362,9 +462,10 @@ class _OperatorDashboardScreenState
                     Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        onTap: () => _showMenu(context, user),
+                        onTap: () => _showMenu(context, user, _menuButtonKey),
                         borderRadius: BorderRadius.circular(999),
                         child: Container(
+                          key: _menuButtonKey,
                           width: 38,
                           height: 38,
                           decoration: BoxDecoration(

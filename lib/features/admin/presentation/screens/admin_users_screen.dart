@@ -17,6 +17,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/errors/result.dart';
 import '../../../../core/widgets/app_feedback.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_indicator.dart';
 import '../../../auth/domain/entities/user.dart';
@@ -1643,7 +1644,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             ? 640.0
             : (isTablet ? 520.0 : 440.0);
 
-        return Scaffold(
+        return DesktopSidebarScaffold(
+          role: UserRole.admin,
+          child: Scaffold(
           backgroundColor: _StitchUserColors.bgLight,
           extendBody: true,
           body: usersAsync.when(
@@ -1920,7 +1923,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               ),
             ),
           ),
-          bottomNavigationBar: SafeArea(
+          bottomNavigationBar: availableWidth >= 960
+              ? null
+              : SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -1936,6 +1941,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               ),
             ),
           ),
+        ),
         );
       },
     );

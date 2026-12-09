@@ -17,7 +17,6 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../mutation/domain/entities/mutation.dart';
 import '../../../mutation/domain/entities/mutation_status.dart';
 import '../../../mutation/domain/usecases/get_bagian_aset_verifications_usecase.dart';
-import '../../../mutation/domain/usecases/reject_mutation_bagian_aset_usecase.dart';
 import '../../../mutation/domain/usecases/verify_and_forward_mutation_usecase.dart';
 import '../../../mutation/presentation/providers/mutation_provider.dart';
 import '../../../notification/domain/entities/notification_item.dart';
@@ -29,12 +28,6 @@ final verifyAndForwardMutationUseCaseProvider =
     Provider<VerifyAndForwardMutationUseCase>((ref) {
       final repo = ref.watch(apiMutationRepositoryProvider);
       return VerifyAndForwardMutationUseCase(repository: repo);
-    });
-
-final rejectMutationBagianAsetUseCaseProvider =
-    Provider<RejectMutationBagianAsetUseCase>((ref) {
-      final repo = ref.watch(apiMutationRepositoryProvider);
-      return RejectMutationBagianAsetUseCase(repository: repo);
     });
 
 final getBagianAsetVerificationsUseCaseProvider =
@@ -288,12 +281,10 @@ class BagianAsetVerificationActionState {
 class BagianAsetVerificationActionNotifier
     extends StateNotifier<BagianAsetVerificationActionState> {
   final VerifyAndForwardMutationUseCase verifyAndForwardUseCase;
-  final RejectMutationBagianAsetUseCase rejectUseCase;
   final Ref ref;
 
   BagianAsetVerificationActionNotifier({
     required this.verifyAndForwardUseCase,
-    required this.rejectUseCase,
     required this.ref,
   }) : super(const BagianAsetVerificationActionState());
 
@@ -356,62 +347,6 @@ class BagianAsetVerificationActionNotifier
     return false;
   }
 
-  /// Eksekusi Penolakan Pengajuan oleh Bagian Aset (PRD V1.1 §6.4)
-  Future<bool> reject({
-    required String mutationId,
-    required String reason,
-  }) async {
-    final authState = ref.read(authStateProvider);
-    final verifierName = authState.user?.name ?? 'Bagian Aset';
-
-    state = state.copyWith(
-      isLoading: true,
-      clearError: true,
-      clearSuccess: true,
-    );
-
-    final result = await rejectUseCase(
-      mutationId: mutationId,
-      reason: reason,
-      verifierName: verifierName,
-    );
-
-    if (result is Success<Mutation>) {
-      state = BagianAsetVerificationActionState(
-        isLoading: false,
-        successMessage: 'Pengajuan mutasi berhasil ditolak.',
-        result: result.data,
-      );
-      invalidateAllRoleMutationProviders(ref, mutationId);
-
-      try {
-        ref
-            .read(notificationProvider.notifier)
-            .notifyRole(
-              targetRole: UserRole.pemohon,
-              title: 'Pengajuan Ditolak',
-              message:
-                  'Pengajuan mutasi ${result.data.ticketNumber} (${result.data.asset.name}) telah ditolak oleh Bagian Aset dengan alasan: $reason.',
-              type: NotificationType.action,
-              relatedMutationId: mutationId,
-            );
-      } catch (_) {}
-      return true;
-    } else if (result is AppFailure<Mutation>) {
-      state = BagianAsetVerificationActionState(
-        isLoading: false,
-        error: result.failure.userMessage,
-      );
-      return false;
-    }
-
-    state = const BagianAsetVerificationActionState(
-      isLoading: false,
-      error: 'Terjadi kesalahan sistem saat menolak mutasi.',
-    );
-    return false;
-  }
-
   /// Eksekusi Kembalikan Pengajuan ke Pemohon oleh Bagian Aset sudah tidak aktif
   Future<bool> returnToApplicant({
     required String mutationId,
@@ -447,10 +382,8 @@ final bagianAsetVerificationActionProvider =
       final verifyAndForwardUseCase = ref.watch(
         verifyAndForwardMutationUseCaseProvider,
       );
-      final rejectUseCase = ref.watch(rejectMutationBagianAsetUseCaseProvider);
       return BagianAsetVerificationActionNotifier(
         verifyAndForwardUseCase: verifyAndForwardUseCase,
-        rejectUseCase: rejectUseCase,
         ref: ref,
       );
     });

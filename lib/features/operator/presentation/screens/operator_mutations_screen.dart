@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../mutation/domain/entities/mutation.dart';
 import '../../../mutation/domain/entities/mutation_status.dart';
 import '../providers/operator_verification_provider.dart';
@@ -206,7 +207,9 @@ class _OperatorMutationsScreenState
     // Hitung badge jumlah (dari data mentah)
     final totalCount = asyncAll.valueOrNull?.length ?? 0;
 
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: UserRole.operator,
+      child: Scaffold(
       backgroundColor: _C.bg,
       extendBody: true,
       body: Column(
@@ -240,6 +243,7 @@ class _OperatorMutationsScreenState
       bottomNavigationBar: CustomFloatingNavBar.scaffoldBottomBar(
         items: RoleNavConfig.getNavItemsForRole(UserRole.operator),
       ),
+    ),
     );
   }
 
@@ -567,7 +571,14 @@ class _OperatorMutationsScreenState
           final item = mutations[index];
           return _MutationCard(
             mutation: item,
-            onTap: () => context.push('/operator/mutations/${item.id}'),
+            onTap: () {
+              // Muat ulang detail agar selalu segar saat dibuka.
+              // Provider detail sengaja TIDAK di-invalidate saat tolak
+              // (lihat VerificationActionNotifier.reject) supaya layar
+              // detail tidak rebuild sesaat sebelum di-pop.
+              ref.invalidate(operatorMutationDetailProvider(item.id));
+              context.push('/operator/mutations/${item.id}');
+            },
           );
         },
       ),

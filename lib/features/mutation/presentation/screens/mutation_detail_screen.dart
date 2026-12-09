@@ -1670,13 +1670,15 @@ class MutationDetailScreen extends ConsumerWidget {
         mutation.applicantName.isNotEmpty ? mutation.applicantName : 'Pemohon',
       MutationStatus.completed => 'Sistem MutasiKu',
       MutationStatus.rejected =>
-        mutation.isAssetRejected
-            ? (cleanName(mutation.assetRejectedBy) ??
-                cleanName(mutation.rejectedBy) ??
-                'Bagian Aset')
-            : (cleanName(mutation.kadivRejectedBy) ??
-                cleanName(mutation.rejectedBy) ??
-                'Pemimpin Divisi'),
+        mutation.isOperatorRejected
+            ? (cleanName(mutation.rejectedBy) ?? 'Operator')
+            : mutation.isAssetRejected
+                ? (cleanName(mutation.assetRejectedBy) ??
+                    cleanName(mutation.rejectedBy) ??
+                    'Bagian Aset')
+                : (cleanName(mutation.kadivRejectedBy) ??
+                    cleanName(mutation.rejectedBy) ??
+                    'Pemimpin Divisi'),
     };
   }
 
@@ -1697,9 +1699,11 @@ class MutationDetailScreen extends ConsumerWidget {
       MutationStatus.pendingConfirmation ||
       MutationStatus.waitingConfirmation => 'Konfirmasi Pemohon',
       MutationStatus.completed => 'Siklus Mutasi Selesai',
-      MutationStatus.rejected => mutation.isAssetRejected
-          ? 'Penolakan oleh Bagian Aset'
-          : 'Penolakan oleh Pemimpin Divisi',
+      MutationStatus.rejected => mutation.isOperatorRejected
+          ? 'Penolakan oleh Operator'
+          : mutation.isAssetRejected
+              ? 'Penolakan oleh Bagian Aset'
+              : 'Penolakan oleh Pemimpin Divisi',
     };
   }
 

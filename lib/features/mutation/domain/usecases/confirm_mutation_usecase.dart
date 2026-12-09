@@ -31,7 +31,8 @@ class ConfirmMutationParams {
 /// Pre-condition: status harus [MutationStatus.pendingConfirmation] / [MutationStatus.waitingConfirmation].
 /// Post-condition:
 /// - Jika Sesuai: status berubah menjadi [MutationStatus.completed] dan data aset diupdate otomatis.
-/// - Jika Tidak Sesuai: status kembali ke [MutationStatus.waitingAssetVerification] dengan alasan.
+/// - "Tidak Sesuai" sudah TIDAK tersedia (revisi alur Portum): konfirmasi
+///   hanya Sesuai → selesai.
 class ConfirmMutationUseCase {
   final MutationRepository repository;
 
@@ -58,13 +59,13 @@ class ConfirmMutationUseCase {
       );
     }
 
-    // Validasi alasan jika tidak sesuai
-    if (!params.isSesuai &&
-        (params.reason == null || params.reason!.trim().isEmpty)) {
+    // "Tidak Sesuai" sudah tidak tersedia (revisi alur Portum): Pemohon
+    // hanya dapat mengonfirmasi Sesuai → selesai.
+    if (!params.isSesuai) {
       return const Result.failure(
         ValidationFailure(
           message:
-              'Alasan ketidaksesuaian wajib diisi jika mutasi tidak sesuai.',
+              'Konfirmasi "Tidak Sesuai" sudah tidak tersedia. Konfirmasi hanya dapat dilakukan jika data mutasi sudah sesuai.',
         ),
       );
     }

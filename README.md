@@ -1,14 +1,16 @@
 # MutasiKu
 
-Aplikasi mobile untuk mengelola dan melacak **mutasi (perpindahan) aset internal** perusahaan: dari pengajuan oleh pegawai, pemeriksaan kelengkapan, verifikasi data aset, persetujuan pimpinan, sampai konfirmasi akhir dan pembaruan data aset.
+Aplikasi mobile untuk pengajuan dan pemantauan **mutasi (perpindahan) aset internal** PT Bank Sulteng, Divisi Umum dan Aset: dari pengajuan oleh pegawai, pemeriksaan kelengkapan, verifikasi Bagian Aset, persetujuan pimpinan, sampai konfirmasi akhir dan pembaruan data aset.
 
 Setiap mutasi punya nomor tiket unik, riwayat yang bisa ditelusuri, dan notifikasi di setiap tahap.
+
+> **Status branch:** branch ini (`revisi/alur-mutasi`) memakai **alur revisi** yang mengikuti alur Mutasi Aset Portum. Branch `main` masih memakai alur lama.
 
 ---
 
 ## Daftar Isi
 
-1. [Alur Mutasi](#alur-mutasi)
+1. [Alur Mutasi (Revisi)](#alur-mutasi-revisi)
 2. [Role dan Hak Akses](#role-dan-hak-akses)
 3. [Status Mutasi](#status-mutasi)
 4. [Aturan Bisnis Penting](#aturan-bisnis-penting)
@@ -19,49 +21,65 @@ Setiap mutasi punya nomor tiket unik, riwayat yang bisa ditelusuri, dan notifika
 9. [Menjalankan Test](#menjalankan-test)
 10. [Ringkasan API](#ringkasan-api)
 11. [Dokumentasi](#dokumentasi)
-12. [Batasan dan Rencana](#batasan-dan-rencana)
+12. [Batasan](#batasan)
 
 ---
 
-## Alur Mutasi
+## Alur Mutasi (Revisi)
+
+Alur ini terdiri dari **6 tahap**:
 
 ```text
-Pemohon mengajukan mutasi
-  • memilih aset terdaftar miliknya
+1. Pemohon mengajukan mutasi
+  • memilih aset terdaftar miliknya (dari "Pilih Aset Terdaftar")
   • memilih lokasi tujuan
   • menjawab "Aset ikut saya pindah?"
   • melampirkan SK SDM (wajib, PDF)
-        ↓  status: Diajukan
-Operator memeriksa kelengkapan
-  • memeriksa kelengkapan berkas fisik & SK SDM
-  • bila lengkap → diteruskan ke Bagian Aset (status: Menunggu Verifikasi Bagian Aset)
-  • Operator tidak berwenang mengembalikan atau menolak pengajuan
-Bagian Aset memverifikasi keabsahan data aset
-  • bila PIC baru masih kosong, Bagian Aset yang memilihnya
-  ├── tidak valid → Dikembalikan ke Pemohon (alasan wajib, status final)
-  └── valid
-        ↓  status: Menunggu Approval Pemimpin Divisi
-Pemimpin Divisi (approval final, selalu dilibatkan)
-  ├── tolak (alasan wajib) → Ditolak (final)
+  • menulis alasan mutasi
+        ↓  status: diajukan
+2. Operator memeriksa kelengkapan
+  • memeriksa kelengkapan berkas & SK SDM
+  • bila tidak lengkap → DITOLAK (alasan wajib, status final)
+  • bila lengkap → diteruskan ke Bagian Aset
+        ↓  status: menunggu_verifikasi_bagian_aset
+3. Bagian Aset memverifikasi keabsahan data aset
+  • hanya memverifikasi dan meneruskan ke Pemimpin Divisi
+  • TIDAK bisa menolak dan TIDAK bisa mengembalikan (403)
+  • bila PIC baru masih kosong, Bagian Aset wajib memilihnya
+    sebelum meneruskan (422 bila PIC masih kosong)
+        ↓  status: menunggu_approval_pemimpin_divisi
+4. Pemimpin Divisi (approval final, selalu dilibatkan)
+  ├── tolak (alasan wajib) → ditolak (final)
   └── setuju
-        ↓  status: Menunggu Konfirmasi Pemohon
-Pemohon memeriksa kondisi fisik
-  ├── Sesuai → data aset (lokasi + PIC) diperbarui → Selesai
-  └── Tidak Sesuai (alasan wajib) → kembali ke Bagian Aset
+        ↓  status: menunggu_konfirmasi_pemohon
+5. Pemohon mengonfirmasi
+  • hanya mengonfirmasi Sesuai
+  • "Tidak Sesuai" sudah tidak tersedia (422)
+        ↓  status: selesai
+6. Selesai
+  • lokasi dan PIC aset diperbarui di database dalam satu transaksi
+  • riwayat mutasi tercatat, pemohon diberi notifikasi "Mutasi Selesai"
 ```
 
-Pengajuan yang **Dikembalikan ke Pemohon** berstatus final (pengajuan berakhir). Tiket lama tidak dapat diedit atau diajukan ulang; Pemohon dapat membuat pengajuan mutasi baru untuk aset tersebut.
+**Yang sudah tidak ada di alur revisi:**
+- Tidak ada loop "Tidak Sesuai" kembali ke Bagian Aset. Setelah Kadiv menyetujui, pemohon hanya mengonfirmasi Sesuai.
+- Tidak ada pengembalian pengajuan ke pemohon. Pengajuan yang berakhir hanya berstatus `ditolak` atau `selesai`.
+- Operator **bisa** menolak pengajuan yang datanya tidak lengkap. Bagian Aset **tidak bisa** menolak.
+
+Pengajuan yang **ditolak** berstatus final (pengajuan berakhir). Pemohon harus membuat pengajuan mutasi baru untuk aset tersebut.
 
 ---
 
 ## Role dan Hak Akses
 
+Hanya ada **5 role**. Tidak ada `superadmin`.
+
 | Role | Tugas |
 |---|---|
 | **Admin** | Mengelola user, role, lokasi/unit, kategori aset, dan data aset |
-| **Pemohon** | Mengajukan mutasi aset miliknya, membuat tiket baru jika pengajuan sebelumnya berakhir, mengonfirmasi hasil |
-| **Operator** | Memeriksa **kelengkapan** berkas fisik & SK SDM, meneruskan ke Bagian Aset (tidak berwenang mengembalikan/menolak) |
-| **Bagian Aset** | Memverifikasi **keabsahan** data aset, menentukan PIC baru bila kosong, meneruskan ke pimpinan atau mengembalikan ke Pemohon |
+| **Pemohon** | Mengajukan mutasi aset miliknya, mengonfirmasi hasil mutasi |
+| **Operator** | Memeriksa **kelengkapan** berkas & SK SDM, meneruskan ke Bagian Aset, atau menolak bila data tidak lengkap |
+| **Bagian Aset** | Memverifikasi **keabsahan** data aset, menentukan PIC baru bila kosong, meneruskan ke pimpinan |
 | **Pemimpin Divisi** | Approval final untuk semua pengajuan yang lolos verifikasi |
 
 Satu user memiliki satu role aktif. Pembatasan akses dicek di server, bukan hanya di tampilan aplikasi.
@@ -72,29 +90,30 @@ Satu user memiliki satu role aktif. Pembatasan akses dicek di server, bukan hany
 
 | Status | Arti |
 |---|---|
-| `Diajukan` | Menunggu pemeriksaan kelengkapan Operator |
-| `Menunggu Verifikasi Bagian Aset` | Sudah lengkap, menunggu verifikasi Bagian Aset |
-| `Dikembalikan ke Pemohon` | Dikembalikan oleh Bagian Aset (status final/berakhir); aset terbuka untuk pengajuan baru |
-| `Menunggu Approval Pemimpin Divisi` | Lolos verifikasi, menunggu keputusan pimpinan |
-| `Ditolak` | Ditolak Pemimpin Divisi (final) |
-| `Menunggu Konfirmasi Pemohon` | Disetujui, menunggu konfirmasi Pemohon |
-| `Selesai` | Pemohon memilih Sesuai dan data aset sudah diperbarui |
+| `diajukan` | Menunggu pemeriksaan kelengkapan Operator |
+| `menunggu_verifikasi_bagian_aset` | Sudah lengkap, menunggu verifikasi Bagian Aset |
+| `menunggu_approval_pemimpin_divisi` | Lolos verifikasi, menunggu keputusan pimpinan |
+| `ditolak` | Ditolak Operator (data tidak lengkap) atau Pemimpin Divisi (final) |
+| `menunggu_konfirmasi_pemohon` | Disetujui, menunggu konfirmasi Pemohon |
+| `selesai` | Pemohon mengonfirmasi Sesuai dan data aset sudah diperbarui |
 
 ---
 
 ## Aturan Bisnis Penting
 
-- **Aset harus terdaftar.** Input aset bebas (ketik manual) tidak didukung.
-- **Satu aset hanya boleh punya satu mutasi aktif.** Aset terkunci selama memiliki pengajuan aktif. Setelah pengajuan sebelumnya berstatus final (`Selesai`, `Ditolak`, atau `Dikembalikan ke Pemohon`), aset otomatis terbuka dan dapat diajukan kembali melalui tiket baru.
+- **Aset harus terdaftar.** Pemohon memilih aset dari "Pilih Aset Terdaftar". Input aset bebas (ketik manual) tidak didukung.
+- **Pemohon hanya bisa mengajukan mutasi untuk aset yang PIC-nya dirinya sendiri.** Aset yang PIC-nya orang lain tidak muncul di daftar pilihan pemohon, dan pengajuannya ditolak server.
+- **Satu aset hanya boleh punya satu mutasi aktif.** Aset terkunci selama memiliki pengajuan aktif. Setelah pengajuan sebelumnya berstatus final (`selesai` atau `ditolak`), aset otomatis terbuka dan dapat diajukan kembali melalui pengajuan baru.
 - **SK SDM wajib** (file PDF) pada setiap pengajuan.
-- **Pemohon tidak menentukan PIC baru**, kecuali ia membawa asetnya sendiri:
-  - Jawaban *Ya* → PIC baru otomatis Pemohon.
-  - Jawaban *Tidak* → PIC baru dikosongkan dan dipilih Bagian Aset saat verifikasi. Nilai PIC dari client diabaikan server.
+- **Aturan PIC** (ditegakkan server, nilai dari client diabaikan):
+  - Aset ikut pemohon pindah (*Ya*) → PIC baru otomatis Pemohon.
+  - Aset tertinggal (*Tidak*) → PIC baru dikosongkan dan dipilih Bagian Aset saat verifikasi. Meneruskan ke Kadiv tanpa PIC ditolak server (422).
 - **Pemimpin Divisi selalu terlibat**, tanpa syarat nilai aset.
-- **Data aset (lokasi dan PIC) hanya berubah saat Pemohon memilih Sesuai.** Sebelum itu data lama tetap berlaku, termasuk saat pimpinan menyetujui.
+- **Data aset (lokasi dan PIC) hanya berubah saat Pemohon mengonfirmasi Sesuai.** Sebelum itu data lama tetap berlaku, termasuk saat pimpinan menyetujui.
 - Semua perubahan lokasi dan PIC menghasilkan **riwayat**.
 - Transisi status dibungkus transaksi database. Jika salah satu langkah gagal, semua perubahan dibatalkan.
 - Transisi status yang tidak sah ditolak server (`409`), role yang salah ditolak (`403`).
+- **Nomor mutasi** berformat `KATEGORI-TAHUN-NOURUT`, contoh `TI-2026-0001`. Kode kategori diambil dari kategori aset (default `MUT` bila kategori tidak punya kode).
 
 ---
 
@@ -102,15 +121,16 @@ Satu user memiliki satu role aktif. Pembatasan akses dicek di server, bukan hany
 
 **Aplikasi mobile**
 - Flutter (Dart SDK `^3.13`)
-- State management: Riverpod
+- State management: Riverpod (`flutter_riverpod`)
 - Routing: go_router
-- HTTP client, `flutter_secure_storage`, `shared_preferences`, `file_picker`, `google_fonts`
+- Token disimpan aman: `flutter_secure_storage`
+- HTTP client (`http`), `shared_preferences`, `file_picker`, `google_fonts`
 - Arsitektur: *feature-first* + Clean Architecture ringan (`presentation` → `domain` → `data`)
 
 **Backend API**
 - Laravel `^13` dengan PHP `^8.3`
 - Autentikasi token: Laravel Sanctum
-- Database: SQLite (default `.env.example`), bisa diganti MySQL atau PostgreSQL
+- Database: MySQL (pengembangan lokal bisa memakai SQLite sesuai `.env.example`)
 - Notifikasi: Laravel Notification (kanal database)
 
 ---
@@ -122,8 +142,9 @@ Satu user memiliki satu role aktif. Pembatasan akses dicek di server, bukan hany
 ├── lib/                      # Kode Flutter
 │   ├── app/                  # Tema, router, route guard
 │   ├── core/                 # Widget bersama, network, storage, error handling
-│   └── features/             # auth, mutation, pemohon, operator,
-│                             # bagian_aset, kadiv, asset, admin, notification, ...
+│   └── features/             # admin, asset, auth, bagian_aset, dashboard,
+│                             # kadiv, mutation, notification, operator,
+│                             # pemohon, profile
 ├── test/                     # Test Flutter
 ├── mutasiku-backend/         # Backend Laravel (API)
 │   ├── app/                  # Model, controller API v1, form request
@@ -167,7 +188,7 @@ php artisan serve
 
 Server berjalan di `http://127.0.0.1:8000`. Jika Laravel menanyakan apakah file database SQLite boleh dibuat, jawab **yes**.
 
-Untuk mengulang dari awal (menghapus semua data):
+Untuk mengulang dari awal (menghapus semua data, hanya untuk pengembangan):
 
 ```bash
 php artisan migrate:fresh --seed
@@ -215,19 +236,19 @@ Semua akun dibuat oleh seeder. Password awal: **`password`**. Sistem akan memint
 | Bagian Aset | `aset@mutasiku.test` |
 | Pemimpin Divisi | `pemimpin@mutasiku.test` |
 
-Pemohon tambahan untuk uji banyak pengguna: `budi.santoso@mutasiku.test`, `ahmad.fauzi@mutasiku.test`, `siti.nurhaliza@mutasiku.test`, `dewi.lestari@mutasiku.test`, `rizky.pratama@mutasiku.test`.
+Pemohon tambahan untuk uji banyak pengguna: `budi.santoso@mutasiku.test`, `ahmad.fauzi@mutasiku.test`, `siti.nurhaliza@mutasiku.test`, `dewi.lestari@mutasiku.test`, `rizky.pratama@mutasiku.test`, `anisa.aulia@mutasiku.test`.
 
 > Akun dan password ini **hanya untuk pengembangan**. Jangan dipakai di server sungguhan.
 
 ### Skenario uji cepat (satu siklus penuh)
 
 1. Login **Pemohon** → ajukan mutasi (pilih aset, lokasi tujuan, jawab "Aset ikut saya pindah?", lampirkan PDF).
-2. Login **Operator** → buka pengajuan → teruskan.
+2. Login **Operator** → buka pengajuan → teruskan (atau tolak bila data tidak lengkap).
 3. Login **Bagian Aset** → verifikasi, pilih PIC baru bila diminta → teruskan.
-4. Login **Pemimpin Divisi** → setujui.
-5. Login **Pemohon** → konfirmasi **Sesuai** → status `Selesai`, lokasi dan PIC aset berubah.
+4. Login **Pemimpin Divisi** → setujui (atau tolak).
+5. Login **Pemohon** → konfirmasi **Sesuai** → status `selesai`, lokasi dan PIC aset berubah.
 
-Coba juga skenario lain: pengajuan dikembalikan oleh Bagian Aset (tiket berakhir lalu buat pengajuan mutasi baru), ditolak pimpinan, dan **Tidak Sesuai** (kembali ke antrean Bagian Aset).
+Coba juga skenario lain: pengajuan ditolak Operator karena data tidak lengkap, lalu pemohon membuat pengajuan baru; dan pengajuan ditolak Pemimpin Divisi.
 
 ---
 
@@ -255,12 +276,14 @@ Prefix: `/api/v1`. Semua endpoint, kecuali login, memakai header `Authorization:
 | Auth | `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`, `POST /auth/change-password` |
 | Master data | `GET /locations`, `GET /asset-categories`, `GET /assets`, `GET /assets/{id}`, `GET /assets/{id}/history` |
 | Mutasi | `GET /mutations`, `POST /mutations` (pengajuan baru), `GET /mutations/{id}`, `GET /mutations/{id}/document` |
-| Operator | `POST /mutations/{id}/forward` (teruskan ke Bagian Aset jika data & SK lengkap), `POST /mutations/{id}/return-by-operator` (HTTP 403: Operator tidak berwenang mengembalikan tiket) |
-| Bagian Aset | `POST /mutations/{id}/verify-asset` (teruskan ke Pemimpin Divisi), `POST /mutations/{id}/return-by-asset` (kembalikan ke Pemohon, status final) |
-| Pemimpin Divisi | `POST /mutations/{id}/approve` (setujui mutasi), `POST /mutations/{id}/reject` (tolak mutasi, status final) |
-| Pemohon | `POST /mutations/{id}/confirm` (konfirmasi fisik Sesuai/Tidak Sesuai), `POST /mutations/{id}/report-discrepancy` |
+| Operator | `POST /mutations/{id}/forward` (teruskan ke Bagian Aset jika data & SK lengkap, 422 bila tidak lengkap), `POST /mutations/{id}/reject-by-operator` (tolak, alasan wajib, status final), `POST /mutations/{id}/verify` (jalur verifikasi Operator) |
+| Bagian Aset | `POST /mutations/{id}/verify-asset` (teruskan ke Pemimpin Divisi; reject/return → 403) |
+| Pemimpin Divisi | `POST /mutations/{id}/approve` (setujui mutasi), `POST /mutations/{id}/reject` (tolak mutasi, alasan wajib, status final) |
+| Pemohon | `POST /mutations/{id}/confirm` (konfirmasi Sesuai saja; "Tidak Sesuai" → 422), `POST /mutations/{id}/report-discrepancy` (dinonaktifkan, 410 Gone) |
 | Notifikasi | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` |
 | Admin | `/admin/users`, `/admin/roles`, `/admin/locations`, `/admin/asset-categories`, `/admin/assets` (CRUD) |
+
+Endpoint lama `POST /mutations/{id}/return-by-operator`, `/reject-by-asset`, dan `/return-by-asset` masih ada di route, tetapi selalu mengembalikan 403 (alur lama sudah ditutup).
 
 Daftar lengkap ada di `mutasiku-backend/routes/api.php`.
 
@@ -272,22 +295,20 @@ Dokumen produk dan desain ada di folder `dosc/`:
 
 | Dokumen | Isi |
 |---|---|
-| `PRD V1.1.md` | Kebutuhan produk, role, status, aturan bisnis (acuan utama) |
+| `PRD V1.1.md` | Kebutuhan produk, role, status, aturan bisnis |
 | `ROLE-FLOW.md` | Alur kerja per role |
 | `SCREEN-SPEC.md` | Spesifikasi tiap layar |
 | `DESIGN.md`, `WIREFRAME.md` | Design system dan wireframe |
 | `TECHNICAL-DESIGN.md`, `PROJECT-SETUP.md` | Arsitektur dan setup teknis |
 
-Jika ada perbedaan antar dokumen, **PRD V1.1** yang dipakai sebagai acuan.
+> **Perhatian:** dokumen di `dosc/` masih menjelaskan **alur lama** (sebelum revisi) dan belum diperbarui. Bila ada perbedaan, **README ini** yang dipakai sebagai acuan untuk alur revisi.
 
 ---
 
-## Batasan dan Rencana
+## Batasan
 
-Belum termasuk dalam versi ini:
-
+- Sistem masih **pra go-live** (belum ada pengguna nyata).
+- **Tidak ada SLA atau tenggat** untuk mutasi, dan **tidak ada tiket** di MutasiKu.
+- **Tidak ada auto-close** konfirmasi Pemohon. Pengajuan yang sudah disetujui Kadiv menunggu konfirmasi Pemohon sampai dikonfirmasi.
 - **Mode offline dan sinkronisasi** (database lokal) belum diimplementasikan.
-- **Auto-close** konfirmasi Pemohon belum ada. Sistem hanya menyediakan data untuk pengingat.
 - **Alur disposal aset**, mutasi massal, dan integrasi ERP di luar cakupan MVP.
-- Perilaku setelah Pemohon memilih **Tidak Sesuai** adalah keputusan sementara (kembali ke Bagian Aset) dan masih perlu dikonfirmasi.
-- Beberapa pertanyaan terbuka (SLA tiap tahap, kalender hari kerja, metode autentikasi final) tercatat di bagian *Open Questions* pada PRD.

@@ -11,6 +11,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../../core/widgets/mutasiku_page_header.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -79,7 +80,9 @@ class _AdminAuditLogScreenState extends ConsumerState<AdminAuditLogScreen> {
   Widget build(BuildContext context) {
     final logs = _getFilteredLogs();
 
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: UserRole.admin,
+      child: Scaffold(
       backgroundColor: _AuditColors.canvasBg,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,6 +246,7 @@ class _AdminAuditLogScreenState extends ConsumerState<AdminAuditLogScreen> {
       bottomNavigationBar: CustomFloatingNavBar.scaffoldBottomBar(
         items: RoleNavConfig.getNavItemsForRole(UserRole.admin),
       ),
+    ),
     );
   }
 

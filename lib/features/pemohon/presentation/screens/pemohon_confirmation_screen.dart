@@ -1,7 +1,9 @@
 // lib/features/pemohon/presentation/screens/pemohon_confirmation_screen.dart
 //
 // Konfirmasi Mutasi — visual Stitch HTML.
-// Logic: ownership, confirm, return for revision (kode lama).
+// Logic: ownership, confirm (hanya Sesuai → selesai).
+// "Tidak Sesuai" sudah tidak tersedia (revisi alur Portum): Pemohon hanya
+// dapat mengonfirmasi bahwa data sudah sesuai.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,8 +22,6 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../mutation/domain/entities/mutation.dart';
 import '../../../mutation/domain/entities/mutation_status.dart';
 import '../../../mutation/presentation/providers/mutation_provider.dart';
-import '../../../notification/domain/entities/notification_item.dart';
-import '../../../notification/presentation/providers/notification_provider.dart';
 import '../providers/pemohon_confirmation_provider.dart';
 
 abstract final class _C {
@@ -963,29 +963,6 @@ class _PemohonConfirmationScreenState
             ),
           ),
         ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          height: 44,
-          child: OutlinedButton.icon(
-            key: const Key('btn_tidak_sesuai_konfirmasi'),
-            onPressed: actionState.isLoading
-                ? null
-                : () => _onTidakSesuaiTap(context),
-            icon: const Icon(Icons.report_problem_outlined, size: 18),
-            label: Text(
-              'Lapor Ketidaksesuaian',
-              style: _t(size: 12, w: FontWeight.w600, color: _C.warning),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _C.warning,
-              side: BorderSide(color: _C.warning.withValues(alpha: 0.3)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-        ),
         const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1059,141 +1036,5 @@ class _PemohonConfirmationScreenState
         state.error ?? 'Konfirmasi gagal. Coba lagi.',
       );
     }
-  }
-
-  void _onTidakSesuaiTap(BuildContext context) {
-    final reasonController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF0C7),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.assignment_return_outlined,
-                color: _C.warning,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Mutasi Tidak Sesuai',
-                style: _t(size: 16, w: FontWeight.w700),
-              ),
-            ),
-          ],
-        ),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Silakan berikan alasan atau catatan ketidaksesuaian aset/lokasi '
-                'yang diterima. Laporan ini akan dikirim ke Bagian Aset agar '
-                'data mutasi dapat ditindaklanjuti — bukan data pengajuan Anda.',
-                style: _t(size: 12, color: _C.textSecondary, h: 1.4),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: reasonController,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: 'Alasan / Keterangan *',
-                  hintText: 'Jelaskan ketidaksesuaian...',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Alasan ketidaksesuaian wajib diisi';
-                  }
-                  return null;
-                },
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              if (!(formKey.currentState?.validate() ?? false)) return;
-              final reason = reasonController.text.trim();
-              Navigator.of(ctx).pop();
-
-              final success = await ref
-                  .read(pemohonConfirmationActionProvider.notifier)
-                  .returnForRevision(
-                    mutationId: widget.mutationId,
-                    reason: reason,
-                  );
-
-              if (!context.mounted) return;
-
-              if (success) {
-                AppFeedback.showSuccess(
-                  context,
-                  'Laporan ketidaksesuaian terkirim. Bagian Aset akan '
-                  'memverifikasi dan memperbaiki data mutasi Anda.',
-                );
-
-                final currentMutation = ref
-                    .read(pemohonMutationDetailProvider(widget.mutationId))
-                    .valueOrNull ??
-                    ref.read(mutationDetailProvider(widget.mutationId)).valueOrNull;
-                ref
-                    .read(notificationProvider.notifier)
-                    .notifyRole(
-                      targetRole: UserRole.bagianAset,
-                      title: 'Ketidaksesuaian Ditemukan',
-                      message:
-                          'Pemohon melaporkan ketidaksesuaian untuk pengajuan ${currentMutation?.ticketNumber ?? widget.mutationId}: $reason',
-                      type: NotificationType.action,
-                      relatedMutationId: widget.mutationId,
-                    );
-                ref.invalidate(pemohonMutationDetailProvider(widget.mutationId));
-                ref.invalidate(mutationDetailProvider(widget.mutationId));
-                // PENTING: pemohon TIDAK diarahkan ke halaman Edit Pengajuan.
-                // Yang perlu diperbaiki adalah hasil update data aset oleh
-                // Bagian Aset (SN/kondisi/lokasi fisik), bukan data pengajuan
-                // (lokasi tujuan/PIC/alasan mutasi) milik pemohon. Form Edit
-                // Pengajuan bukan tujuan yang tepat untuk kasus ini, jadi
-                // cukup tetap di halaman ini — statusnya sudah ter-refresh
-                // via invalidate() di atas.
-              } else {
-                final state = ref.read(pemohonConfirmationActionProvider);
-                AppFeedback.showError(
-                  context,
-                  state.error ?? 'Gagal melaporkan ketidaksesuaian.',
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _C.warning,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Kirim Laporan'),
-          ),
-        ],
-      ),
-    );
   }
 }

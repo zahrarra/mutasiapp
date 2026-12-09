@@ -334,7 +334,11 @@ final submitMutationProvider =
 
 /// Invalidate seluruh provider daftar dan detail mutasi di SEMUA role
 /// agar status dan riwayat di setiap role selalu mengikuti kondisi terkini backend.
-void invalidateAllRoleMutationProviders(dynamic ref, [String? mutationId]) {
+void invalidateAllRoleMutationProviders(
+  dynamic ref, [
+  String? mutationId,
+  bool invalidateDetail = true,
+]) {
   ref.invalidate(mutationListProvider);
   ref.invalidate(operatorAllMutationsProvider);
   ref.invalidate(bagianAsetAllMutationsProvider);
@@ -343,7 +347,7 @@ void invalidateAllRoleMutationProviders(dynamic ref, [String? mutationId]) {
   ref.invalidate(userResponsibleAssetsProvider);
   ref.invalidate(pendingConfirmationsProvider);
 
-  if (mutationId != null && mutationId.isNotEmpty) {
+  if (invalidateDetail && mutationId != null && mutationId.isNotEmpty) {
     ref.invalidate(mutationDetailProvider(mutationId));
     ref.invalidate(apiMutationDetailProvider(mutationId));
     ref.invalidate(operatorMutationDetailProvider(mutationId));

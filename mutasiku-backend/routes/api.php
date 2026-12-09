@@ -49,9 +49,11 @@ Route::prefix('v1')->group(function () {
         // Operator
         Route::post('/mutations/{id}/forward', [MutationController::class, 'forward']);
         Route::post('/mutations/{id}/return-by-operator', [MutationController::class, 'returnByOperator']);
+        Route::post('/mutations/{id}/reject-by-operator', [MutationController::class, 'rejectByOperator']);
 
         // Bagian Aset
         Route::post('/mutations/{id}/verify-asset', [MutationController::class, 'verifyAsset']);
+        // Ditutup: verifyAsset kini mengembalikan 403 untuk action=reject.
         Route::post('/mutations/{id}/reject-by-asset', [MutationController::class, 'rejectByAsset']);
         Route::post('/mutations/{id}/return-by-asset', [MutationController::class, 'returnByAsset']);
 
@@ -61,6 +63,7 @@ Route::prefix('v1')->group(function () {
 
         // Pemohon (Konfirmasi & Pelaporan)
         Route::post('/mutations/{id}/confirm', [MutationController::class, 'confirm']);
+        // Dinonaktifkan: reportDiscrepancy kini mengembalikan 410 Gone (route dipertahankan agar klien lama tidak error 500).
         Route::post('/mutations/{id}/report-discrepancy', [MutationController::class, 'reportDiscrepancy']);
 
         // Backward compatibility / unified

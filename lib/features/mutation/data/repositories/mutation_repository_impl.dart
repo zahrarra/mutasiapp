@@ -981,6 +981,85 @@ class MutationRepositoryImpl implements MutationRepository {
   }
 
   @override
+  Future<Result<Mutation>> operatorReject({
+    required String mutationId,
+    required String reason,
+    required String operatorName,
+  }) async {
+    if (reason.trim().isEmpty) {
+      return const Result.failure(
+        ValidationFailure(message: 'Alasan penolakan wajib diisi.'),
+      );
+    }
+
+    if (apiClient != null) {
+      final cleanMutationId = mutationId.replaceAll('mut_', '');
+      final response = await apiClient!.post(
+        '/api/v1/mutations/$cleanMutationId/reject-by-operator',
+        body: {'reason': reason.trim()},
+      );
+
+      switch (response) {
+        case Success(:final data):
+          final success = data['success'] as bool? ?? true;
+          if (!success) {
+            return Result.failure(
+              ServerFailure(
+                message:
+                    data['message'] as String? ??
+                    'Gagal menolak pengajuan mutasi.',
+              ),
+            );
+          }
+          final mutationMap = data['data'] as Map<String, dynamic>?;
+          if (mutationMap == null) {
+            return const Result.failure(
+              ServerFailure(
+                message: 'Data response penolakan Operator tidak valid.',
+              ),
+            );
+          }
+          try {
+            final updated = MutationModel.fromJson(mutationMap);
+            final index = _mutations.indexWhere((m) => m.id == mutationId);
+            if (index != -1) {
+              _mutations[index] = updated;
+            } else {
+              _mutations.insert(0, updated);
+            }
+            return Result.success(updated);
+          } catch (e) {
+            return Result.failure(
+              ServerFailure(message: 'Format data mutasi tidak valid: $e'),
+            );
+          }
+        case AppFailure(:final failure):
+          return Result.failure(failure);
+      }
+    }
+
+    await Future.delayed(const Duration(milliseconds: 300));
+
+    final index = _mutations.indexWhere((m) => m.id == mutationId);
+    if (index == -1) {
+      return const Result.failure(
+        NotFoundFailure(message: 'Pengajuan mutasi tidak ditemukan.'),
+      );
+    }
+
+    final current = _mutations[index];
+    final updated = current.copyWith(
+      status: MutationStatus.rejected,
+      rejectionReason: reason.trim(),
+      rejectedAt: DateTime.now(),
+      rejectedBy: operatorName,
+    );
+
+    _mutations[index] = updated;
+    return Result.success(updated);
+  }
+
+  @override
   Future<Result<Mutation>> assetSectionForward({
     required String mutationId,
     required String verifierName,
@@ -1123,80 +1202,16 @@ class MutationRepositoryImpl implements MutationRepository {
     required String reason,
     required String verifierName,
   }) async {
-    if (apiClient != null) {
-      final cleanMutationId = mutationId.replaceAll('mut_', '');
-      final response = await apiClient!.post(
-        '/api/v1/mutations/$cleanMutationId/verify-asset',
-        body: {
-          'action': 'reject',
-          'reason': reason.trim(),
-        },
-      );
-
-      switch (response) {
-        case Success(:final data):
-          final success = data['success'] as bool? ?? true;
-          if (!success) {
-            return Result.failure(
-              ServerFailure(
-                message:
-                    data['message'] as String? ??
-                    'Gagal menolak pengajuan mutasi.',
-              ),
-            );
-          }
-          final mutationMap = data['data'] as Map<String, dynamic>?;
-          if (mutationMap == null) {
-            return const Result.failure(
-              ServerFailure(
-                message: 'Data response penolakan Bagian Aset tidak valid.',
-              ),
-            );
-          }
-          try {
-            final updated = MutationModel.fromJson(mutationMap);
-            final index = _mutations.indexWhere((m) => m.id == mutationId);
-            if (index != -1) {
-              _mutations[index] = updated;
-            } else {
-              _mutations.insert(0, updated);
-            }
-            return Result.success(updated);
-          } catch (e) {
-            return Result.failure(
-              ServerFailure(message: 'Format data mutasi tidak valid: $e'),
-            );
-          }
-        case AppFailure(:final failure):
-          return Result.failure(failure);
-      }
-    }
-
-    await Future.delayed(const Duration(milliseconds: 300));
-
-    final index = _mutations.indexWhere((m) => m.id == mutationId);
-    if (index == -1) {
-      return const Result.failure(
-        NotFoundFailure(message: 'Pengajuan mutasi tidak ditemukan.'),
-      );
-    }
-
-    if (reason.trim().isEmpty) {
-      return const Result.failure(
-        ValidationFailure(message: 'Alasan penolakan wajib diisi.'),
-      );
-    }
-
-    final current = _mutations[index];
-    final updated = current.copyWith(
-      status: MutationStatus.rejected,
-      rejectionReason: reason.trim(),
-      rejectedAt: DateTime.now(),
-      rejectedBy: verifierName,
+    // NONAKTIF (revisi alur Portum): Bagian Aset tidak lagi dapat menolak —
+    // backend menghapus cabang tolak di verifyAsset (isReject kini 403).
+    // Metode ini dipertahankan sebagai stub agar kontrak repository tetap
+    // stabil; tidak ada lagi pemanggilan dari UI.
+    return const Result.failure(
+      ForbiddenFailure(
+        message:
+            'Bagian Aset tidak memiliki kewenangan untuk menolak pengajuan mutasi.',
+      ),
     );
-
-    _mutations[index] = updated;
-    return Result.success(updated);
   }
 
   @override
@@ -1365,67 +1380,17 @@ class MutationRepositoryImpl implements MutationRepository {
     required String mutationId,
     required String reason,
   }) async {
-    if (apiClient != null) {
-      final cleanMutationId = mutationId.replaceAll('mut_', '');
-      final response = await apiClient!.post(
-        '/mutations/$cleanMutationId/report-discrepancy',
-        body: {'reason': reason.trim()},
-      );
-
-      switch (response) {
-        case Success(:final data):
-          final success = data['success'] as bool? ?? true;
-          if (!success) {
-            return Result.failure(
-              ServerFailure(
-                message:
-                    data['message'] as String? ??
-                    'Gagal melaporkan ketidaksesuaian pengajuan mutasi.',
-              ),
-            );
-          }
-          final mutationMap = data['data'] as Map<String, dynamic>?;
-          if (mutationMap == null) {
-            return const Result.failure(
-              ServerFailure(
-                message: 'Data response laporan ketidaksesuaian tidak valid.',
-              ),
-            );
-          }
-          try {
-            final updated = MutationModel.fromJson(mutationMap);
-            final index = _mutations.indexWhere((m) => m.id == mutationId);
-            if (index != -1) {
-              _mutations[index] = updated;
-            } else {
-              _mutations.insert(0, updated);
-            }
-            return Result.success(updated);
-          } catch (e) {
-            return Result.failure(
-              ServerFailure(message: 'Format data mutasi tidak valid: $e'),
-            );
-          }
-        case AppFailure(:final failure):
-          return Result.failure(failure);
-      }
-    }
-
-    await Future.delayed(const Duration(milliseconds: 300));
-    final index = _mutations.indexWhere((m) => m.id == mutationId);
-    if (index == -1) {
-      return const Result.failure(
-        NotFoundFailure(message: 'Pengajuan mutasi tidak ditemukan.'),
-      );
-    }
-    final existing = _mutations[index];
-    final updated = existing.copyWith(
-      status: MutationStatus.waitingAssetVerification,
-      confirmationReason: reason.trim(),
-      returnReason: reason.trim(),
+    // NONAKTIF (revisi alur Portum): Pemohon tidak lagi dapat melaporkan
+    // ketidaksesuaian — backend menonaktifkan reportDiscrepancy dan
+    // konfirmasi hanya Sesuai → selesai. Metode ini dipertahankan sebagai
+    // stub agar kontrak repository tetap stabil; tidak ada lagi pemanggilan
+    // dari UI.
+    return const Result.failure(
+      ForbiddenFailure(
+        message:
+            'Pelaporan ketidaksesuaian sudah tidak tersedia. Konfirmasi mutasi hanya dapat dilakukan dengan menyatakan data sudah sesuai.',
+      ),
     );
-    _mutations[index] = updated;
-    return Result.success(updated);
   }
 
   @override
@@ -1436,11 +1401,13 @@ class MutationRepositoryImpl implements MutationRepository {
     String? reason,
   }) async {
     if (!isSesuai) {
-      return reportDiscrepancy(
-        mutationId: mutationId,
-        reason: (reason != null && reason.trim().isNotEmpty)
-            ? reason.trim()
-            : 'Kondisi fisik aset tidak sesuai.',
+      // NONAKTIF (revisi alur Portum): Pemohon tidak lagi dapat memilih
+      // "Tidak Sesuai" — konfirmasi hanya Sesuai → selesai.
+      return const Result.failure(
+        ValidationFailure(
+          message:
+              'Konfirmasi "Tidak Sesuai" sudah tidak tersedia. Konfirmasi hanya dapat dilakukan jika data mutasi sudah sesuai.',
+        ),
       );
     }
 

@@ -15,6 +15,7 @@ import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/errors/result.dart';
 import '../../../../core/widgets/app_feedback.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_indicator.dart';
 import '../../../auth/domain/entities/user_role.dart';
@@ -1017,7 +1018,9 @@ class _AssetCategoryScreenState extends ConsumerState<AssetCategoryScreen> {
         }
 
         final theme = Theme.of(context);
-        return Theme(
+        return DesktopSidebarScaffold(
+          role: UserRole.admin,
+          child: Theme(
           data: theme.copyWith(
             textTheme: GoogleFonts.interTextTheme(theme.textTheme),
           ),
@@ -1682,6 +1685,7 @@ class _AssetCategoryScreenState extends ConsumerState<AssetCategoryScreen> {
               currentRoute: RouteNames.adminCategoriesPath,
             ),
           ),
+        ),
         );
       },
     );

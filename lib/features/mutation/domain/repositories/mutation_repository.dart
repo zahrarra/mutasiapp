@@ -97,6 +97,17 @@ abstract class MutationRepository {
     required String operatorName,
   });
 
+  /// Penolakan pengajuan oleh Operator karena data tidak lengkap
+  /// (POST /mutations/{id}/reject-by-operator; alasan wajib).
+  /// Status pengajuan menjadi ditolak (MutationStatus.rejected).
+  /// Revisi alur Portum: Operator kini berwenang menolak pengajuan yang
+  /// datanya tidak lengkap; pemohon mengajukan ulang pengajuan baru.
+  Future<Result<Mutation>> operatorReject({
+    required String mutationId,
+    required String reason,
+    required String operatorName,
+  });
+
   /// Verifikasi data aset oleh Bagian Aset: Teruskan ke Pemimpin Divisi (PRD V1.1 §6.4).
   /// [newPic] wajib diisi jika saat pengajuan pemohon tidak membawa aset (PIC kosong).
   Future<Result<Mutation>> assetSectionForward({

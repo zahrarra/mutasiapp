@@ -1,7 +1,9 @@
 // lib/features/profile/presentation/screens/profile_screen.dart
 //
 // Profil bersama semua role — visual Stitch.
-// Bottom bar: CustomFloatingNavBar + RoleNavConfig (beda per role).
+// Desktop (>= 960px): navigasi lewat sidebar kiri bersama (DesktopSidebar,
+// gaya Portum) dan bottom nav disembunyikan. Di HP (< 960px) bottom nav
+// tetap dipakai seperti sekarang.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../app/router/route_names.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 
@@ -177,289 +180,326 @@ class ProfileScreen extends ConsumerWidget {
     // Sesuaikan field entity user Anda jika nama beda:
     // unitName / division / department
 
-    return Scaffold(
-      backgroundColor: _C.bg,
-      extendBody: true,
-      body: Stack(
-        children: [
-          // Ambient glow
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 280,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    const Color(0xFFFFF7ED).withValues(alpha: 0.6),
-                    const Color(0xFFF8FAFC).withValues(alpha: 0.4),
-                    Colors.transparent,
+    final content = _buildProfileContent(context, ref, role, name, email, unit);
+
+    // Pola breakpoint yang sama seperti login_screen.dart:
+    // Desktop / Laptop (>= 960px) vs Ponsel / Tablet (< 960px).
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktop = constraints.maxWidth >= 960;
+        return Scaffold(
+          backgroundColor: _C.bg,
+          extendBody: true,
+          body: isDesktop
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Sidebar kiri bersama (gaya Portum) — menggantikan
+                    // sidebar profil lama yang hanya berisi sebagian menu.
+                    if (role != null) DesktopSidebar(role: role),
+                    Expanded(child: content),
+                  ],
+                )
+              : content,
+          // Desktop: bottom nav disembunyikan (sidebar yang dipakai).
+          // HP: bottom nav tetap tampil.
+          bottomNavigationBar: isDesktop
+              ? null
+              : role != null
+                  ? CustomFloatingNavBar.scaffoldBottomBar(
+                      items: RoleNavConfig.getNavItemsForRole(role),
+                    )
+                  : null,
+        );
+      },
+    );
+  }
+
+  /// Isi layar profil (kartu identitas, informasi akun, tombol keluar).
+  /// Dipakai apa adanya di HP (< 960px); di desktop tampil di kanan sidebar.
+  Widget _buildProfileContent(
+    BuildContext context,
+    WidgetRef ref,
+    UserRole? role,
+    String name,
+    String email,
+    String unit,
+  ) {
+    return Stack(
+      children: [
+        // Ambient glow
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 280,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  const Color(0xFFFFF7ED).withValues(alpha: 0.6),
+                  const Color(0xFFF8FAFC).withValues(alpha: 0.4),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+        Column(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                child: Row(
+                  children: [
+                    Material(
+                      color: _C.white.withValues(alpha: 0.8),
+                      shape: const CircleBorder(
+                        side: BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () {
+                          if (context.canPop()) {
+                            context.pop();
+                          } else {
+                            context.go(
+                              role?.defaultRoute ?? RouteNames.dashboardPath,
+                            );
+                          }
+                        },
+                        child: const SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: Icon(
+                            Icons.arrow_back,
+                            size: 20,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        'Profil',
+                        textAlign: TextAlign.center,
+                        style: _t(
+                          size: 20,
+                          w: FontWeight.w700,
+                          color: _C.navy,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 40),
                   ],
                 ),
               ),
             ),
-          ),
-          Column(
-            children: [
-              SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-                  child: Row(
-                    children: [
-                      Material(
-                        color: _C.white.withValues(alpha: 0.8),
-                        shape: const CircleBorder(
-                          side: BorderSide(color: Color(0xFFE2E8F0)),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+                children: [
+                  // Card identitas
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: _C.white,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: _C.border.withValues(alpha: 0.8),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _C.navy.withValues(alpha: 0.05),
+                          blurRadius: 20,
+                          offset: const Offset(0, 4),
                         ),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () {
-                            if (context.canPop()) {
-                              context.pop();
-                            } else {
-                              context.go(
-                                role?.defaultRoute ?? RouteNames.dashboardPath,
-                              );
-                            }
-                          },
-                          child: const SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: Icon(
-                              Icons.arrow_back,
-                              size: 20,
-                              color: Color(0xFF334155),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: _C.navy.withValues(alpha: 0.1),
+                              width: 2,
                             ),
                           ),
+                          child: const Icon(
+                            Icons.person_outline_rounded,
+                            size: 48,
+                            color: _C.navy,
+                          ),
                         ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          'Profil',
-                          textAlign: TextAlign.center,
+                        const SizedBox(height: 14),
+                        Text(
+                          name,
                           style: _t(
                             size: 20,
                             w: FontWeight.w700,
                             color: _C.navy,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 40),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
-                  children: [
-                    // Card identitas
-                    Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: _C.white,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: _C.border.withValues(alpha: 0.8),
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _C.navy.withValues(alpha: 0.05),
-                            blurRadius: 20,
-                            offset: const Offset(0, 4),
+                        const SizedBox(height: 4),
+                        Text(
+                          email,
+                          style: _t(
+                            size: 12,
+                            w: FontWeight.w500,
+                            color: _C.grayMuted,
                           ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 96,
-                            height: 96,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFF1F5F9),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: _C.navy.withValues(alpha: 0.1),
-                                width: 2,
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _C.tealSoft,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: const Color(0xFF99F6E4)
+                                      .withValues(alpha: 0.6),
+                                ),
+                              ),
+                              child: Text(
+                                _roleLabel(role),
+                                style: _t(
+                                  size: 12,
+                                  w: FontWeight.w600,
+                                  color: _C.teal,
+                                ),
                               ),
                             ),
-                            child: const Icon(
-                              Icons.person_outline_rounded,
-                              size: 48,
-                              color: _C.navy,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            name,
-                            style: _t(
-                              size: 20,
-                              w: FontWeight.w700,
-                              color: _C.navy,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            email,
-                            style: _t(
-                              size: 12,
-                              w: FontWeight.w500,
-                              color: _C.grayMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
+                            if (unit != '-' && unit.isNotEmpty)
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: _C.tealSoft,
+                                  color: const Color(0xFFF1F5F9),
                                   borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(
-                                    color: const Color(0xFF99F6E4)
-                                        .withValues(alpha: 0.6),
-                                  ),
+                                  border: Border.all(color: _C.border),
                                 ),
                                 child: Text(
-                                  _roleLabel(role),
+                                  unit,
                                   style: _t(
                                     size: 12,
-                                    w: FontWeight.w600,
-                                    color: _C.teal,
+                                    w: FontWeight.w500,
+                                    color: const Color(0xFF475569),
                                   ),
                                 ),
                               ),
-                              if (unit != '-' && unit.isNotEmpty)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF1F5F9),
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(color: _C.border),
-                                  ),
-                                  child: Text(
-                                    unit,
-                                    style: _t(
-                                      size: 12,
-                                      w: FontWeight.w500,
-                                      color: const Color(0xFF475569),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Divider(color: Color(0xFFE2E8F0), height: 1),
-                    const SizedBox(height: 16),
-                    // Informasi Akun
-                    Text(
-                      'INFORMASI AKUN',
-                      style: _t(
-                        size: 12,
-                        w: FontWeight.w700,
-                        color: _C.grayLight,
-                        ls: 0.8,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: _C.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: _C.border.withValues(alpha: 0.8),
+                          ],
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: _C.navy.withValues(alpha: 0.04),
-                            blurRadius: 12,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          _row('Nama', name),
-                          _divider(),
-                          _row('Username', email),
-                          _divider(),
-                          _row('Role', _roleLabel(role), valueColor: _C.teal),
-                          _divider(),
-                          _row('Unit', unit, showBorder: false),
-                        ],
-                      ),
+                      ],
                     ),
-                    const SizedBox(height: 24),
-                    // Logout
-                    Material(
-                      color: _C.dangerLight,
+                  ),
+                  const SizedBox(height: 16),
+                  const Divider(color: Color(0xFFE2E8F0), height: 1),
+                  const SizedBox(height: 16),
+                  // Informasi Akun
+                  Text(
+                    'INFORMASI AKUN',
+                    style: _t(
+                      size: 12,
+                      w: FontWeight.w700,
+                      color: _C.grayLight,
+                      ls: 0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: _C.white,
                       borderRadius: BorderRadius.circular(16),
-                      child: InkWell(
-                        onTap: () => _confirmLogout(context, ref),
-                        borderRadius: BorderRadius.circular(16),
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: const Color(0xFFFECACA)
-                                  .withValues(alpha: 0.8),
-                            ),
+                      border: Border.all(
+                        color: _C.border.withValues(alpha: 0.8),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _C.navy.withValues(alpha: 0.04),
+                          blurRadius: 12,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        _row('Nama', name),
+                        _divider(),
+                        _row('Username', email),
+                        _divider(),
+                        _row('Role', _roleLabel(role), valueColor: _C.teal),
+                        _divider(),
+                        _row('Unit', unit, showBorder: false),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  // Logout
+                  Material(
+                    color: _C.dangerLight,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      onTap: () => _confirmLogout(context, ref),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: const Color(0xFFFECACA)
+                                .withValues(alpha: 0.8),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.logout_rounded,
-                                size: 16,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.logout_rounded,
+                              size: 16,
+                              color: _C.danger,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Keluar dari Aplikasi',
+                              style: _t(
+                                size: 12,
+                                w: FontWeight.w600,
                                 color: _C.danger,
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Keluar dari Aplikasi',
-                                style: _t(
-                                  size: 12,
-                                  w: FontWeight.w600,
-                                  color: _C.danger,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ],
-      ),
-      bottomNavigationBar: role != null
-          ? CustomFloatingNavBar.scaffoldBottomBar(
-              items: RoleNavConfig.getNavItemsForRole(role),
-            )
-          : null,
+            ),
+          ],
+        ),
+      ],
     );
   }
+
 
   Widget _row(
     String label,

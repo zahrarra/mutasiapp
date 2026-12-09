@@ -62,6 +62,7 @@ class PemohonMutationCard extends StatelessWidget {
       case MutationStatus.returned:
         return 'Dikembalikan';
       case MutationStatus.rejected:
+        if (m.isOperatorRejected) return 'Tahap 2/2: Ditolak Operator';
         return m.isAssetRejected
             ? 'Tahap 3/3: Ditolak Bagian Aset'
             : 'Tahap 4/4: Ditolak Pemimpin Divisi';
@@ -114,7 +115,11 @@ class PemohonMutationCard extends StatelessWidget {
         statusBgColor = const Color(0xFFFEF3F2);
         statusTextColor = const Color(0xFFB42318);
         statusBorderColor = const Color(0xFFFECDCA);
-        statusBadgeLabel = mutation.isAssetRejected ? 'Ditolak Bagian Aset' : 'Ditolak Pemimpin Divisi';
+        statusBadgeLabel = mutation.isOperatorRejected
+            ? 'Ditolak Operator'
+            : mutation.isAssetRejected
+                ? 'Ditolak Bagian Aset'
+                : 'Ditolak Pemimpin Divisi';
         break;
       case MutationStatus.waitingAssetVerification:
         statusBgColor = const Color(0xFFFEF0C7);
@@ -381,10 +386,12 @@ class PemohonMutationCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             mutation.rejectionReason?.isNotEmpty == true
-                                ? '${mutation.isAssetRejected ? "Ditolak Bagian Aset: " : "Ditolak Kadiv: "}${mutation.rejectionReason!}'
-                                : (mutation.isAssetRejected
-                                    ? 'Ditolak oleh Bagian Aset — pengajuan telah selesai.'
-                                    : 'Ditolak oleh Pemimpin Divisi — pengajuan telah selesai.'),
+                                ? '${mutation.isOperatorRejected ? "Ditolak Operator: " : mutation.isAssetRejected ? "Ditolak Bagian Aset: " : "Ditolak Kadiv: "}${mutation.rejectionReason!}'
+                                : (mutation.isOperatorRejected
+                                    ? 'Ditolak oleh Operator — pengajuan telah selesai.'
+                                    : mutation.isAssetRejected
+                                        ? 'Ditolak oleh Bagian Aset — pengajuan telah selesai.'
+                                        : 'Ditolak oleh Pemimpin Divisi — pengajuan telah selesai.'),
                             style: const TextStyle(
                               fontSize: 11,
                               color: Color(0xFFB42318),
@@ -599,9 +606,11 @@ class PemohonMutationCard extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                mutation.isAssetRejected
-                                    ? 'Berakhir di Bagian Aset'
-                                    : 'Berakhir di Kadiv',
+                                mutation.isOperatorRejected
+                                    ? 'Berakhir di Operator'
+                                    : mutation.isAssetRejected
+                                        ? 'Berakhir di Bagian Aset'
+                                        : 'Berakhir di Kadiv',
                                 style: const TextStyle(
                                   color: Color(0xFFB42318),
                                   fontSize: 11,

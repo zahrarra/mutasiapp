@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mutasiku/core/widgets/custom_floating_nav_bar.dart';
+import 'package:mutasiku/core/widgets/desktop_sidebar.dart';
 import 'package:mutasiku/core/widgets/error_view.dart';
 import 'package:mutasiku/core/widgets/mutasiku_page_header.dart';
 import 'package:mutasiku/features/auth/domain/entities/user_role.dart';
@@ -280,7 +281,9 @@ class _PemohonMutationListScreenState
     final all = asyncList.valueOrNull ?? const <Mutation>[];
     final filtered = _filterList(all);
 
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: UserRole.pemohon,
+      child: Scaffold(
       backgroundColor: _C.background,
       body: Column(
         children: [
@@ -366,6 +369,7 @@ class _PemohonMutationListScreenState
       bottomNavigationBar: CustomFloatingNavBar.scaffoldBottomBar(
         items: RoleNavConfig.getNavItemsForRole(UserRole.pemohon),
       ),
+    ),
     );
   }
 

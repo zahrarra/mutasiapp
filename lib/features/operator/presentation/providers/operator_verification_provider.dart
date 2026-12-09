@@ -12,6 +12,7 @@ import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../mutation/domain/entities/mutation.dart';
 import '../../../mutation/domain/entities/mutation_status.dart';
 import '../../../mutation/domain/usecases/get_pending_verifications_usecase.dart';
+import '../../../mutation/domain/usecases/reject_mutation_operator_usecase.dart';
 import '../../../mutation/domain/usecases/verify_mutation_usecase.dart';
 import '../../../mutation/presentation/providers/mutation_provider.dart';
 
@@ -26,6 +27,12 @@ final getPendingVerificationsUseCaseProvider =
     Provider<GetPendingVerificationsUseCase>((ref) {
       final repo = ref.watch(apiMutationRepositoryProvider);
       return GetPendingVerificationsUseCase(repository: repo);
+    });
+
+final rejectMutationOperatorUseCaseProvider =
+    Provider<RejectMutationOperatorUseCase>((ref) {
+      final repo = ref.watch(apiMutationRepositoryProvider);
+      return RejectMutationOperatorUseCase(repository: repo);
     });
 
 /// Provider detail satu mutasi untuk Operator via API Laravel.
@@ -321,10 +328,12 @@ class VerificationActionState {
 class VerificationActionNotifier
     extends StateNotifier<VerificationActionState> {
   final VerifyMutationUseCase verifyUseCase;
+  final RejectMutationOperatorUseCase rejectUseCase;
   final Ref ref;
 
   VerificationActionNotifier({
     required this.verifyUseCase,
+    required this.rejectUseCase,
     required this.ref,
   }) : super(const VerificationActionState());
 
@@ -375,15 +384,56 @@ class VerificationActionNotifier
     return false;
   }
 
-  /// Eksekusi Kembalikan Pengajuan sudah dilarang sesuai aturan bisnis Operator
-  Future<bool> returnMutation({
+  /// Eksekusi Penolakan Pengajuan oleh Operator (data tidak lengkap).
+  ///
+  /// Revisi alur Portum: Operator kini berwenang menolak pengajuan yang
+  /// datanya tidak lengkap (POST /mutations/{id}/reject-by-operator).
+  Future<bool> reject({
     required String mutationId,
     required String reason,
   }) async {
+    final authState = ref.read(authStateProvider);
+    final operatorName = authState.user?.name ?? 'Operator';
+
+    state = state.copyWith(
+      isLoading: true,
+      clearError: true,
+      clearSuccess: true,
+    );
+
+    final result = await rejectUseCase(
+      mutationId: mutationId,
+      reason: reason,
+      operatorName: operatorName,
+    );
+
+    if (result is Success<Mutation>) {
+      state = VerificationActionState(
+        isLoading: false,
+        successMessage:
+            'Pengajuan mutasi ditolak karena data tidak lengkap.',
+        result: result.data,
+      );
+      // Invalidate HANYA daftar (list), bukan detail.
+      // Layar detail masih tampil dan langsung di-pop setelah tolak berhasil.
+      // Kalau provider detail ikut di-invalidate di sini, layar detail akan
+      // rebuild sesaat (loading -> refetch data berstatus ditolak) sebelum
+      // sempat tertutup — itulah yang memunculkan kilatan layar merah.
+      // Provider detail di-invalidate ulang saat detail dibuka kembali
+      // (lihat operator_mutations_screen.dart), jadi data tetap segar.
+      invalidateAllRoleMutationProviders(ref, mutationId, false);
+      return true;
+    } else if (result is AppFailure<Mutation>) {
+      state = VerificationActionState(
+        isLoading: false,
+        error: result.failure.userMessage,
+      );
+      return false;
+    }
+
     state = const VerificationActionState(
       isLoading: false,
-      error:
-          'Operator tidak memiliki kewenangan untuk mengembalikan atau menolak pengajuan mutasi.',
+      error: 'Terjadi kesalahan sistem saat menolak pengajuan.',
     );
     return false;
   }
@@ -398,8 +448,10 @@ final verificationActionProvider =
       ref,
     ) {
       final verifyUseCase = ref.watch(verifyMutationUseCaseProvider);
+      final rejectUseCase = ref.watch(rejectMutationOperatorUseCaseProvider);
       return VerificationActionNotifier(
         verifyUseCase: verifyUseCase,
+        rejectUseCase: rejectUseCase,
         ref: ref,
       );
     });

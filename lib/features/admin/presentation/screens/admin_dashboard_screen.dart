@@ -15,6 +15,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../core/widgets/app_feedback.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../asset/domain/entities/asset_category.dart';
 import '../../../asset/presentation/providers/asset_provider.dart';
 import '../../../auth/domain/entities/user.dart';
@@ -77,6 +78,25 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// Tap item nav (bottom nav HP + sidebar desktop): Audit Log pakai
+  /// push, Beranda scroll ke atas, sisanya go. Sama seperti onItemTap
+  /// inline sebelumnya — dipindah ke method supaya dipakai kedua nav.
+  void _handleNavItemTap(CustomNavItem item) {
+    if (item.route == RouteNames.adminAuditLogPath) {
+      context.push(RouteNames.adminAuditLogPath);
+    } else if (item.route == RouteNames.adminDashboardPath) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    } else {
+      context.go(item.route);
+    }
   }
 
   TextStyle _t({
@@ -327,7 +347,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           actionGridColumns = 1;
         }
 
-        return Scaffold(
+        return DesktopSidebarScaffold(
+          role: UserRole.admin,
+          onItemTap: _handleNavItemTap,
+          child: Scaffold(
           backgroundColor: _StitchColors.canvasBg,
           body: RefreshIndicator(
             color: _StitchColors.primaryNavy,
@@ -426,22 +449,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           // 3. FLOATING BOTTOM NAVIGATION BAR (Standardized across all Admin screens)
           bottomNavigationBar: CustomFloatingNavBar.scaffoldBottomBar(
             items: RoleNavConfig.getNavItemsForRole(UserRole.admin),
-            onItemTap: (item) {
-              if (item.route == RouteNames.adminAuditLogPath) {
-                context.push(RouteNames.adminAuditLogPath);
-              } else if (item.route == RouteNames.adminDashboardPath) {
-                if (_scrollController.hasClients) {
-                  _scrollController.animateTo(
-                    0,
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeOut,
-                  );
-                }
-              } else {
-                context.go(item.route);
-              }
-            },
+            onItemTap: _handleNavItemTap,
           ),
+        ),
         );
       },
     );

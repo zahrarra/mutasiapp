@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../mutation/domain/entities/mutation.dart';
 import '../providers/kadiv_approval_provider.dart';
 import '../widgets/kadiv_approval_modal.dart';
@@ -68,7 +69,9 @@ class _KadivApprovalsScreenState extends ConsumerState<KadivApprovalsScreen> {
       KadivStatusFilter.all => 'Semua Pengajuan',
     };
 
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: UserRole.kadiv,
+      child: Scaffold(
       backgroundColor: _C.background,
       extendBody: true,
       body: Column(
@@ -255,6 +258,7 @@ class _KadivApprovalsScreenState extends ConsumerState<KadivApprovalsScreen> {
         currentRoute: RouteNames.kadivApprovalsPath,
         onItemTap: (item) => context.go(item.route),
       ),
+    ),
     );
   }
 

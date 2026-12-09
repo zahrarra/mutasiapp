@@ -16,6 +16,7 @@ import '../../domain/entities/location_item.dart';
 import '../../../mutation/presentation/providers/mutation_form_provider.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../../core/widgets/custom_floating_nav_bar.dart';
+import '../../../../core/widgets/desktop_sidebar.dart';
 import '../../../../core/widgets/mutasiku_page_header.dart';
 
 class AdminLocationsScreen extends ConsumerStatefulWidget {
@@ -303,7 +304,9 @@ class _AdminLocationsScreenState extends ConsumerState<AdminLocationsScreen> {
   Widget build(BuildContext context) {
     final locationsAsync = ref.watch(masterLocationsProvider);
 
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: UserRole.admin,
+      child: Scaffold(
       backgroundColor: const Color(0xFFF6F8FA),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -646,6 +649,7 @@ class _AdminLocationsScreenState extends ConsumerState<AdminLocationsScreen> {
       bottomNavigationBar: CustomFloatingNavBar.scaffoldBottomBar(
         items: RoleNavConfig.getNavItemsForRole(UserRole.admin),
       ),
+    ),
     );
   }
 }

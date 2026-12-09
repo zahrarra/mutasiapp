@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mutasiku/core/widgets/custom_floating_nav_bar.dart';
+import 'package:mutasiku/core/widgets/desktop_sidebar.dart';
 
 import '../../../../core/utils/wita_time_helper.dart';
 import '../../../../core/widgets/mutasiku_page_header.dart';
@@ -204,7 +205,9 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
     final groups = _groups(sorted);
     final unread = sorted.where((n) => !n.isRead).length;
 
-    return Scaffold(
+    return DesktopSidebarScaffold(
+      role: role,
+      child: Scaffold(
       backgroundColor: _S.bg,
       extendBody: true,
       body: Column(
@@ -345,6 +348,7 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
               items: RoleNavConfig.getNavItemsForRole(role),
             )
           : null,
+    ),
     );
   }
 
